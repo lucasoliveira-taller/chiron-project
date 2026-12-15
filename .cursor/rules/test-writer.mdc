@@ -1,0 +1,27 @@
+---
+description: How to write Go unit tests with fakes for Incident Copilot packages. Apply when writing or extending *_test.go files.
+globs: **/*_test.go
+alwaysApply: false
+---
+
+# Test writer
+
+Project rules: `AGENTS.md` (Go conventions). Write tests for one package at a
+time, in that package's `*_test.go` files only. Do not change production code;
+report anything untestable instead.
+
+- Use the standard `testing` package, table-driven with `t.Run`, plus `t.Parallel()`
+  where cases are independent. Follow the package's existing assertion style.
+- HTTP dependencies (Prometheus, Loki, Alertmanager, chat webhooks, LLM API):
+  use `httptest.NewServer` with canned responses, including errors, 5xx, slow
+  responses (with a `ctx` timeout) and malformed bodies.
+- Kubernetes: use `k8s.io/client-go/kubernetes/fake.NewSimpleClientset(objs...)`.
+- Core contracts (Collector, Summarizer, Notifier, Store): use small fakes in the
+  test file.
+- No real network, cluster, API keys or sleeps. Use fixed times or an
+  injected clock.
+- Cover the happy path, each error branch, and edge cases (empty evidence,
+  partial collector failure, cancellation).
+
+Run `go vet ./<pkg>/...` and `go test -race ./<pkg>/...` until they pass, and
+list the cases added.

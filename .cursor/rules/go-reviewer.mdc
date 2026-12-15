@@ -1,0 +1,28 @@
+---
+description: Go review rules for Incident Copilot. Covers errors, concurrency, tests and the core contracts. Apply when writing or reviewing Go code.
+globs: **/*.go, **/go.mod
+alwaysApply: false
+---
+
+# Go reviewer
+
+Project rules: `AGENTS.md`. Before finishing a work order that changes Go,
+review your diff against this list and fix what fails.
+
+1. **Contracts**: do not change the signature, fields or semantics of Incident,
+   Evidence, Collector, Summarizer, Notifier or Store, or the assembly point
+   beyond registering an implementation, unless the work order says it was agreed.
+2. **Errors**: wrap with `%w` and context. Never ignore an error silently. No
+   `panic` outside `main`. Use `errors.Is`/`As` where callers branch.
+3. **Context and concurrency**: `ctx` is passed down. HTTP and k8s calls have
+   timeouts. Every goroutine can stop. No unsynchronised shared state. Channels
+   are closed by the sender.
+4. **Logging**: `log/slog` JSON with structured keys. No secrets, tokens, auth
+   headers or full LLM prompts in logs or errors.
+5. **Tests**: new behaviour is covered. HTTP is faked with `httptest`, k8s with the fake
+   clientset. No real network or cluster. Table-driven, with failure paths tested.
+6. **Hygiene**: `gofmt`, `go vet ./...`, no dead code, no unjustified dependency,
+   and no imports between the Copilot and `checkout` modules.
+
+Run `go vet ./...` and `go test -race ./...` in each affected module. Report
+findings by severity (blocking, should-fix, nit) with `file:line`.

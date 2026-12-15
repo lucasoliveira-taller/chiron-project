@@ -1,0 +1,32 @@
+---
+description: Kubernetes, Helm, RBAC and kind review rules for Incident Copilot. Apply when writing or reviewing manifests, Helm values or kind config.
+globs: deploy/**, **/Chart.yaml, **/values*.yaml, **/kind*.yaml
+alwaysApply: false
+---
+
+# Kubernetes manifest reviewer
+
+Project rules: `AGENTS.md` (infrastructure section). Before finishing a work
+order that touches these files, review your diff against this list and fix
+what fails.
+
+1. **RBAC least privilege**: only the verbs and resources the Copilot reads.
+   Prefer a namespaced `Role` over a `ClusterRole`. No `*`. No access to
+   `secrets` unless justified. One ServiceAccount per workload, with
+   `automountServiceAccountToken` off where unused.
+2. **No secrets**: no secret values in manifests or values. Use
+   `secretKeyRef`/`envFrom.secretRef` to a Secret created outside git.
+3. **kind compatibility**: no cloud-only resources (LoadBalancer IPs, cloud
+   storage classes, IAM). Images are loadable with `kind load` and
+   `imagePullPolicy` is consistent. Ports and NodePorts match the kind config.
+4. **Workload hygiene**: requests/limits, readiness and liveness probes,
+   `securityContext` (runAsNonRoot, readOnlyRootFilesystem, drop
+   capabilities), and labels that match selectors.
+5. **Helm**: values are used by the templates, defaults are sane, and nothing
+   environment-specific is hardcoded.
+6. **Observability wiring**: scrape labels, ports and log labels match what the
+   collectors query.
+
+When available: `kubectl apply --dry-run=client -f <file>`, `helm lint`,
+`helm template`. Never apply to a cluster as part of a review. Report findings
+by severity with `file:line`.
