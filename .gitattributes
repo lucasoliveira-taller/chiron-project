@@ -1,0 +1,6 @@
+# Scripts run in bash on Windows (Git Bash) too: CRLF would break them.
+*.sh      text eol=lf
+Makefile  text eol=lf
+*.yaml    text eol=lf
+*.go      text eol=lf
+Dockerfile text eol=lf

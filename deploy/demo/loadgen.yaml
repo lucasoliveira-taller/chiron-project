@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: demo
+  labels:
+    app: loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      containers:
+        - name: loadgen
+          image: curlimages/curl:8.11.1
+          # Steady light traffic (~4 req/s). scripts/chaos.sh also execs into this pod.
+          command:
+            - sh
+            - -c
+            - |
+              while true; do
+                curl -s -o /dev/null --max-time 10 http://checkout:8080/checkout
+                sleep 0.25
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
