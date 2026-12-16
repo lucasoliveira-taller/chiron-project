@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -152,6 +153,48 @@ func TestHTTPErrors(t *testing.T) {
 			resp.Body.Close()
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status %d, want %d", resp.StatusCode, tt.want)
+			}
+		})
+	}
+}
+
+func TestLokiCollectorRegisteredOnlyWithLokiURL(t *testing.T) {
+	var hits atomic.Int32
+	loki := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Write([]byte(`{"status":"success","data":{"resultType":"streams","result":[]}}`))
+	}))
+	defer loki.Close()
+
+	tests := []struct {
+		name     string
+		lokiURL  string
+		wantLoki bool
+	}{
+		{"without LOKI_URL", "", false},
+		{"with LOKI_URL", loki.URL, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hits.Store(0)
+			a := app.New(app.Config{LokiURL: tt.lokiURL}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+			srv := httptest.NewServer(a.Mux)
+			defer srv.Close()
+			post(t, srv, fixture(t, "firing.json"))
+			wait(t, a)
+			var list []core.Incident
+			getJSON(t, srv, "/api/incidents", &list)
+			if len(list) != 1 {
+				t.Fatalf("incidents = %+v", list)
+			}
+			got := slices.ContainsFunc(list[0].Evidence, func(e core.Evidence) bool { return e.Source == core.SourceLoki })
+			if got != tt.wantLoki || (hits.Load() > 0) != tt.wantLoki {
+				t.Fatalf("loki evidence = %v, loki hits = %d, want %v", got, hits.Load(), tt.wantLoki)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := a.Service.Shutdown(ctx); err != nil {
+				t.Errorf("shutdown: %v", err)
 			}
 		})
 	}
