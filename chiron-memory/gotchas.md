@@ -9,3 +9,6 @@ What: the open-source Loki chart is published as grafana-community/loki (repo ht
 ## kube-prometheus-stack Grafana password rotates on every upgrade
 
 What: without `grafana.adminPassword`, the Grafana subchart (kube-prometheus-stack 96.x) generates a new admin password on every `helm upgrade`, changing the secret checksum and restarting Grafana · Why: re-running `make cluster-up` would log everyone out of Grafana mid-demo and invalidate the printed password · Where: deploy/monitoring/kube-prometheus-stack-values.yaml (fixed to copilot-demo for the local cluster)
+## Distroless image needs a numeric USER for runAsNonRoot
+
+What: The Copilot image sets `USER 65532:65532` instead of distroless's `nonroot` · Why: with `runAsNonRoot: true` the kubelet cannot verify a named user and the pod fails with CreateContainerConfigError · Where: Dockerfile, deploy/copilot/copilot.yaml · Learned: any image run with runAsNonRoot must declare a numeric uid
