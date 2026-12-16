@@ -1,0 +1,48 @@
+package app
+
+import "os"
+
+// Config is the Copilot configuration, read from environment variables.
+// Only ListenAddr has a default; every other value is optional.
+type Config struct {
+	ListenAddr      string // LISTEN_ADDR, default ":8080"
+	PrometheusURL   string // PROMETHEUS_URL
+	LokiURL         string // LOKI_URL
+	AnthropicAPIKey string // ANTHROPIC_API_KEY (secret: never log it)
+	LLMModel        string // LLM_MODEL
+	ReportLanguage  string // REPORT_LANGUAGE
+	SlackWebhookURL string // SLACK_WEBHOOK_URL (secret: never log it)
+	PublicURL       string // PUBLIC_URL, base URL used in links to the UI
+}
+
+// ConfigFromEnv reads Config from the environment.
+func ConfigFromEnv() Config {
+	c := Config{
+		ListenAddr:      os.Getenv("LISTEN_ADDR"),
+		PrometheusURL:   os.Getenv("PROMETHEUS_URL"),
+		LokiURL:         os.Getenv("LOKI_URL"),
+		AnthropicAPIKey: os.Getenv("ANTHROPIC_API_KEY"),
+		LLMModel:        os.Getenv("LLM_MODEL"),
+		ReportLanguage:  os.Getenv("REPORT_LANGUAGE"),
+		SlackWebhookURL: os.Getenv("SLACK_WEBHOOK_URL"),
+		PublicURL:       os.Getenv("PUBLIC_URL"),
+	}
+	if c.ListenAddr == "" {
+		c.ListenAddr = ":8080"
+	}
+	return c
+}
+
+// LogAttrs returns the configuration safe to log: secrets only as "set or not".
+func (c Config) LogAttrs() []any {
+	return []any{
+		"listenAddr", c.ListenAddr,
+		"prometheusURL", c.PrometheusURL,
+		"lokiURL", c.LokiURL,
+		"anthropicKeySet", c.AnthropicAPIKey != "",
+		"llmModel", c.LLMModel,
+		"reportLanguage", c.ReportLanguage,
+		"slackWebhookSet", c.SlackWebhookURL != "",
+		"publicURL", c.PublicURL,
+	}
+}

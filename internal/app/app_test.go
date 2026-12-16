@@ -1,0 +1,158 @@
+package app_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"incidentcopilot/internal/app"
+	"incidentcopilot/internal/core"
+)
+
+func newApp(t *testing.T) (*app.App, *httptest.Server) {
+	t.Helper()
+	// Zero Config: no optional variable set.
+	a := app.New(app.Config{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	srv := httptest.NewServer(a.Mux)
+	t.Cleanup(func() {
+		srv.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := a.Service.Shutdown(ctx); err != nil {
+			t.Errorf("shutdown: %v", err)
+		}
+	})
+	return a, srv
+}
+
+func fixture(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile("../../testdata/alertmanager/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func post(t *testing.T, srv *httptest.Server, body string) *http.Response {
+	t.Helper()
+	resp, err := http.Post(srv.URL+"/webhook/alertmanager", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp
+}
+
+func getJSON(t *testing.T, srv *httptest.Server, path string, v any) int {
+	t.Helper()
+	resp, err := http.Get(srv.URL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if v != nil && resp.StatusCode == http.StatusOK {
+		if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+			t.Fatalf("decode %s: %v", path, err)
+		}
+	}
+	return resp.StatusCode
+}
+
+func wait(t *testing.T, a *app.App) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := a.Service.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWebhookLifecycleWithDefaults(t *testing.T) {
+	a, srv := newApp(t)
+
+	if resp := post(t, srv, fixture(t, "firing.json")); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("firing: status %d", resp.StatusCode)
+	}
+	wait(t, a)
+	var list []core.Incident
+	getJSON(t, srv, "/api/incidents", &list)
+	if len(list) != 1 || list[0].Status != core.StatusFiring {
+		t.Fatalf("after firing: %+v", list)
+	}
+	id := list[0].ID
+	var inc core.Incident
+	if code := getJSON(t, srv, "/api/incidents/"+id, &inc); code != http.StatusOK {
+		t.Fatalf("get: status %d", code)
+	}
+	if len(inc.Analyses) != 1 || inc.Analyses[0].Mode != core.ModeTriage || inc.Analyses[0].LLM {
+		t.Fatalf("triage analyses = %+v", inc.Analyses)
+	}
+
+	if resp := post(t, srv, fixture(t, "resolved.json")); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("resolved: status %d", resp.StatusCode)
+	}
+	wait(t, a)
+	getJSON(t, srv, "/api/incidents/"+id, &inc)
+	if inc.Status != core.StatusResolved || inc.EndedAt == nil || inc.EndedAt.IsZero() {
+		t.Fatalf("after resolved: status %s endedAt %v", inc.Status, inc.EndedAt)
+	}
+	pm, _ := inc.LatestAnalysis()
+	if pm.Mode != core.ModePostmortem || strings.TrimSpace(pm.PostmortemMarkdown) == "" {
+		t.Fatalf("postmortem = %+v", pm)
+	}
+	if len(pm.Timeline) == 0 || !slices.IsSortedFunc(pm.Timeline, func(x, y core.TimelineEvent) int { return x.Timestamp.Compare(y.Timestamp) }) {
+		t.Fatalf("timeline not sorted or empty: %+v", pm.Timeline)
+	}
+
+	other := strings.Replace(fixture(t, "firing.json"), "CheckoutHighErrorRate\\\"}", "Other\\\"}", 1)
+	post(t, srv, other)
+	wait(t, a)
+	getJSON(t, srv, "/api/incidents", &list)
+	if len(list) != 2 || list[0].ID == list[1].ID {
+		t.Fatalf("different groupKey did not create a new incident: %+v", list)
+	}
+}
+
+func TestHTTPErrors(t *testing.T) {
+	_, srv := newApp(t)
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		want   int
+	}{
+		{"healthz", http.MethodGet, "/healthz", "", http.StatusOK},
+		{"unknown incident", http.MethodGet, "/api/incidents/nope", "", http.StatusNotFound},
+		{"not JSON", http.MethodPost, "/webhook/alertmanager", "{not json", http.StatusBadRequest},
+		{"missing groupKey", http.MethodPost, "/webhook/alertmanager", `{"version":"4","status":"firing","alerts":[{}]}`, http.StatusBadRequest},
+		{"bad status", http.MethodPost, "/webhook/alertmanager", `{"version":"4","groupKey":"g","status":"weird","alerts":[{}]}`, http.StatusBadRequest},
+		{"no alerts", http.MethodPost, "/webhook/alertmanager", `{"version":"4","groupKey":"g","status":"firing","alerts":[]}`, http.StatusBadRequest},
+		{"still healthy", http.MethodGet, "/healthz", "", http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req, err := http.NewRequest(tt.method, srv.URL+tt.path, strings.NewReader(tt.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != tt.want {
+				t.Fatalf("status %d, want %d", resp.StatusCode, tt.want)
+			}
+		})
+	}
+}
