@@ -1,0 +1,44 @@
+# Loki (grafana-community/loki chart) as one monolithic pod, filesystem storage, no persistence.
+# Release name must be `loki` so the service is loki.logging.svc:3100 (contract with the Copilot).
+# "Monolithic" is this chart's name for single-binary mode (SingleBinary is the deprecated alias).
+deploymentMode: Monolithic
+
+loki:
+  auth_enabled: false
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2024-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+
+singleBinary:
+  replicas: 1
+  persistence:
+    enabled: false # emptyDir: logs are lost when the pod restarts, fine for the demo
+
+# The simple-scalable targets default to 3 replicas each; the chart refuses them next to the monolith.
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false

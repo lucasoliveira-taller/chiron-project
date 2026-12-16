@@ -1,0 +1,57 @@
+# kube-prometheus-stack for the kind demo cluster.
+# Release name must be `kube-prometheus-stack` so the Prometheus service is
+# kube-prometheus-stack-prometheus.monitoring.svc:9090 (contract with the Copilot).
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    # Pick up ServiceMonitors/PodMonitors/PrometheusRules from any namespace without a release label.
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+
+alertmanager:
+  config:
+    route:
+      receiver: incident-copilot
+      group_by: [alertname, namespace]
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 1h
+      routes: []
+    receivers:
+      - name: incident-copilot
+        webhook_configs:
+          # Delivered to the Incident Copilot (installed separately). While it is
+          # absent, Alertmanager logs the failed deliveries and keeps running.
+          - url: http://incident-copilot.copilot.svc:8080/webhook/alertmanager
+            send_resolved: true
+
+grafana:
+  # Fixed for the local demo: a generated password changes on every
+  # `helm upgrade`, which restarts Grafana and logs everyone out.
+  adminPassword: copilot-demo
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      access: proxy
+      url: http://loki.logging.svc:3100
+
+# Control-plane components that kind does not expose to Prometheus: scraping
+# them only produces TargetDown alerts unrelated to the demo.
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus-node-exporter:
+  # Docker Desktop's VM does not mount / as shared, so the host rootfs mount
+  # with HostToContainer propagation keeps node-exporter from starting.
+  hostRootFsMount:
+    enabled: false
