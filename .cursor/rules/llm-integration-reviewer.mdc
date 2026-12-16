@@ -1,0 +1,35 @@
+---
+description: LLM integration review rules for the Incident Copilot Summarizer. Covers prompts, model API calls (OpenAI or Claude), structured output, fallback, cost and secrets. Apply when writing or reviewing prompts or model calls.
+globs: **/*summar*/**, **/*llm*/**, **/*prompt*
+alwaysApply: false
+---
+
+# LLM integration reviewer
+
+Project rules: `AGENTS.md` (LLM integration section). Before finishing a work
+order that touches prompts, model calls or code that consumes model output,
+review your diff against this list and fix what fails.
+
+1. **Prompt**: clear role and task. Evidence (alerts, metrics, logs) goes in
+   delimited sections and is treated as untrusted data (prompt injection).
+2. **Structured output**: use a fixed schema (JSON or tool use), parsed and
+   validated before use. Invalid output goes to the fallback, never passed raw.
+3. **Fallback**: on timeout, API error, refusal or invalid output, still
+   produce and notify a deterministic summary from the Evidence. Log the failure
+   without the payload.
+4. **Cost and limits**: evidence size budget, `max_tokens`, `ctx` timeout,
+   bounded retries with backoff on retryable errors only, configurable model id
+   per provider.
+5. **Secrets and privacy**: each key comes only from its own env var
+   (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) and never appears in logs, errors or
+   tests. No request headers are logged. Obvious secrets are scrubbed from evidence.
+6. **Contract**: implement Summarizer without changing it. The OpenAI and Claude
+   clients honour the same contract and apply the same output validation and fallback.
+7. **Provider selection**: `LLM_PROVIDER=openai|anthropic`. When unset, the order is
+   OpenAI key, then Anthropic key, then deterministic. A named provider with a
+   missing key falls back to deterministic and logs a warning.
+8. **Tests**: fake both providers with `httptest` (success, malformed output,
+   timeout, 5xx). Test provider selection and the missing-key fallback. No real
+   key or network.
+
+Report findings by severity (blocking, should-fix, nit) with `file:line`.

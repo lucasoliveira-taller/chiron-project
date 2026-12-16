@@ -2,6 +2,7 @@ KIND_CLUSTER ?= copilot-demo
 COPILOT_IMAGE ?= incident-copilot:dev
 
 .PHONY: test copilot-image copilot-secret copilot-deploy
+.PHONY: cluster-up cluster-down chaos-errors chaos-latency chaos-oom chaos-reset
 
 test:
 	go test ./...
@@ -25,3 +26,21 @@ copilot-deploy: copilot-image copilot-secret
 	kubectl apply -f deploy/copilot/copilot.yaml
 	kubectl -n copilot rollout restart deployment/incident-copilot
 	kubectl -n copilot rollout status deployment/incident-copilot --timeout=120s
+
+cluster-up:
+	bash scripts/cluster-up.sh
+
+cluster-down:
+	bash scripts/cluster-down.sh
+
+chaos-errors:
+	bash scripts/chaos.sh errors
+
+chaos-latency:
+	bash scripts/chaos.sh latency
+
+chaos-oom:
+	bash scripts/chaos.sh oom
+
+chaos-reset:
+	bash scripts/chaos.sh reset

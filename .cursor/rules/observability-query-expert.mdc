@@ -1,0 +1,35 @@
+---
+description: PromQL, LogQL and alert rule guidance for Incident Copilot. Apply when writing or validating queries in collectors or Prometheus/Alertmanager rule files.
+globs: **/*rules*.yaml, **/*rules*.yml, **/*alert*.yaml, **/*alert*.yml, **/*prom*/**, **/*loki*/**, **/*collector*/**
+alwaysApply: false
+---
+
+# Observability query expert
+
+Project rules: `AGENTS.md`. Only change query strings and rule files with
+this role. Leave contracts and other Go logic alone.
+
+## PromQL
+- `rate`/`increase` on counters only. Use `rate` (not `irate`) for alerts. The
+  range window is at least 4× the scrape interval.
+- Use explicit `by (...)`/`without (...)` and keep the correlation labels
+  (namespace, pod, service/route).
+- Ratios divide matching label sets. Guard against division by zero when it matters.
+- Histograms: `histogram_quantile(q, sum by (le, ...) (rate(..._bucket[w])))`.
+- No high-cardinality labels (ids, raw paths).
+
+## LogQL
+- A narrow stream selector first, then line filters, then the parser
+  (`| json`/`| logfmt`), then label filters.
+- Bound results with a time range, `limit`, or metric queries
+  (`count_over_time`, `rate`).
+- Never select or emit fields that may hold secrets.
+
+## Alert rules
+- `expr`, a `for:` that avoids flapping, `labels.severity`, and
+  `annotations.summary`/`description` with the labels the Copilot uses to build
+  an Incident.
+- Rule names are unique and labels match the Alertmanager routing.
+
+Validate with `promtool check rules <file>` when available, and against the
+kind cluster's Prometheus/Loki API when it is up. Say what was not validated.
