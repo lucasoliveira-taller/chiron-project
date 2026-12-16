@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Source of replay-triage.png: the landing's replay (5xx scenario) stopped on the triage.
+     Needs HTTP (the replay fetches its JSON). Re-render with: bash marketing/render-images.sh. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>replay-triage</title>
+  <style>
+    html, body { margin: 0; width: 1600px; height: 1400px; overflow: hidden; background: #0b0f14; }
+    iframe { border: 0; width: 1600px; height: 1400px; }
+  </style>
+</head>
+<body>
+  <iframe id="site" src="../../site/index.html" title="Incident Copilot landing"></iframe>
+  <script>
+    var frame = document.getElementById('site');
+    frame.addEventListener('load', function () {
+      var doc = frame.contentDocument;
+      var win = frame.contentWindow;
+      // Still image: no entry animation, whole feed visible, no sticky bar, stop at the triage.
+      var style = doc.createElement('style');
+      style.textContent = '.step.enter { animation: none !important; } .topbar { display: none; }' +
+        ' .feed { height: auto !important; overflow: visible !important; } .resolve-row { display: none; }';
+      doc.head.appendChild(style);
+      doc.getElementById('trigger').click();
+      setTimeout(function () {
+        var top = doc.querySelector('.console').getBoundingClientRect().top + win.scrollY - 16;
+        win.scrollTo({ top: top, behavior: 'instant' });
+      }, 10000);
+    });
+  </script>
+</body>
+</html>

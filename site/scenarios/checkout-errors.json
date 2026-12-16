@@ -1,0 +1,135 @@
+{
+  "id": "4f1c9a27d03e8b56",
+  "groupKey": "{}:{alertname=\"CheckoutHighErrorRate\", namespace=\"demo\"}",
+  "status": "resolved",
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "CheckoutHighErrorRate",
+        "namespace": "demo",
+        "service": "checkout",
+        "severity": "critical"
+      },
+      "annotations": {
+        "summary": "High 5xx rate on checkout",
+        "description": "49.6% of requests to demo/checkout returned 5xx over the last minute (threshold 10%)."
+      },
+      "startsAt": "2026-12-14T14:03:45Z",
+      "endsAt": "2026-12-14T14:13:15Z",
+      "generatorURL": "http://kube-prometheus-stack-prometheus.monitoring:9090/graph?g0.expr=sum+by+%28namespace%2C+service%29+%28rate%28http_requests_total%7Bcode%3D~%225..%22%2Cnamespace%3D%22demo%22%7D%5B1m%5D%29%29&g0.tab=1",
+      "fingerprint": "8c2e4b1f9a7d3065"
+    }
+  ],
+  "commonLabels": {
+    "alertname": "CheckoutHighErrorRate",
+    "namespace": "demo",
+    "service": "checkout",
+    "severity": "critical"
+  },
+  "startedAt": "2026-12-14T14:03:45Z",
+  "endedAt": "2026-12-14T14:13:25Z",
+  "evidence": [
+    {
+      "source": "prometheus",
+      "kind": "metric",
+      "title": "5xx ratio of demo/checkout",
+      "timestamp": "2026-12-14T14:02:40Z",
+      "summary": "The 5xx ratio went from 0% to 47% between 14:02 and 14:03 and stayed between 47% and 52% until 14:12, then dropped back to 0%. Threshold: 10%.",
+      "data": {
+        "query": "sum by (namespace, service) (rate(http_requests_total{namespace=\"demo\", code=~\"5..\"}[1m])) / sum by (namespace, service) (rate(http_requests_total{namespace=\"demo\"}[1m]))",
+        "threshold": 0.1,
+        "values": [
+          [1797256800, "0"], [1797256860, "0"], [1797256920, "0"], [1797256980, "0.47"],
+          [1797257040, "0.51"], [1797257100, "0.49"], [1797257160, "0.52"], [1797257220, "0.48"],
+          [1797257280, "0.50"], [1797257340, "0.496"], [1797257400, "0.51"], [1797257460, "0.49"],
+          [1797257520, "0.50"], [1797257580, "0.04"], [1797257640, "0"]
+        ]
+      }
+    },
+    {
+      "source": "loki",
+      "kind": "log_lines",
+      "title": "ERROR lines from checkout",
+      "timestamp": "2026-12-14T14:02:32Z",
+      "summary": "Every ERROR line in the window is the same message: \"checkout failed: payment provider returned an error\" on POST /checkout with code 500. The first one is at 14:02:32 and the last one at 14:12:30.",
+      "data": {
+        "query": "{namespace=\"demo\", app=\"checkout\"} | json | level=\"ERROR\"",
+        "lines": [
+          "{\"time\":\"2026-12-14T14:02:32.118Z\",\"level\":\"ERROR\",\"msg\":\"checkout failed: payment provider returned an error\",\"path\":\"/checkout\",\"code\":500,\"duration_ms\":41}",
+          "{\"time\":\"2026-12-14T14:02:33.402Z\",\"level\":\"ERROR\",\"msg\":\"checkout failed: payment provider returned an error\",\"path\":\"/checkout\",\"code\":500,\"duration_ms\":27}",
+          "{\"time\":\"2026-12-14T14:02:35.977Z\",\"level\":\"ERROR\",\"msg\":\"checkout failed: payment provider returned an error\",\"path\":\"/checkout\",\"code\":500,\"duration_ms\":55}",
+          "{\"time\":\"2026-12-14T14:12:30.640Z\",\"level\":\"ERROR\",\"msg\":\"checkout failed: payment provider returned an error\",\"path\":\"/checkout\",\"code\":500,\"duration_ms\":33}"
+        ]
+      }
+    },
+    {
+      "source": "kubernetes",
+      "kind": "pod_status",
+      "title": "Pod demo/checkout-7d9f6c5b8-x2kqp",
+      "timestamp": "2026-12-14T14:03:45Z",
+      "summary": "Running and Ready, 0 restarts, no OOMKilled or other terminated state.",
+      "data": {
+        "phase": "Running",
+        "ready": true,
+        "restartCount": 0
+      }
+    },
+    {
+      "source": "kubernetes",
+      "kind": "rollout",
+      "title": "Deployment demo/checkout",
+      "timestamp": "2026-12-14T09:12:04Z",
+      "summary": "No rollout in the incident window: revision 1, last changed at 09:12, 1/1 replicas available.",
+      "data": {
+        "revision": 1,
+        "replicas": 1,
+        "available": 1
+      }
+    },
+    {
+      "source": "kubernetes",
+      "kind": "k8s_event",
+      "title": "Events in namespace demo",
+      "timestamp": "2026-12-14T14:03:45Z",
+      "summary": "No Warning events for checkout in the window.",
+      "data": {
+        "warnings": 0
+      }
+    }
+  ],
+  "analyses": [
+    {
+      "mode": "triage",
+      "summary": "About half of the requests to demo/checkout have been failing with 500 since 14:02. The pod is healthy and nothing was deployed, so the failures come from inside the checkout request path.",
+      "probableCause": "checkout returns 500 when its call to the payment provider fails: every error log is \"payment provider returned an error\". The pod is Running with 0 restarts and there was no rollout, which rules out a crash or a bad deploy.",
+      "timeline": [
+        {"timestamp": "2026-12-14T14:02:32Z", "source": "loki", "description": "First \"payment provider returned an error\" line on POST /checkout (code 500)."},
+        {"timestamp": "2026-12-14T14:02:40Z", "source": "prometheus", "description": "5xx ratio crosses the 10% threshold."},
+        {"timestamp": "2026-12-14T14:03:00Z", "source": "prometheus", "description": "5xx ratio at 47% and holding around 50%."},
+        {"timestamp": "2026-12-14T14:03:45Z", "source": "alertmanager", "description": "CheckoutHighErrorRate (critical) fires."},
+        {"timestamp": "2026-12-14T14:03:45Z", "source": "kubernetes", "description": "checkout pod Running and Ready, 0 restarts; no rollout since 09:12."}
+      ],
+      "model": "claude-sonnet-5-5",
+      "llm": true,
+      "generatedAt": "2026-12-14T14:04:02Z"
+    },
+    {
+      "mode": "postmortem",
+      "summary": "For about 10 minutes, roughly 50% of checkout requests failed with 500 because the call to the payment provider returned errors. The errors stopped on their own at 14:12:30 and the alert resolved at 14:13.",
+      "probableCause": "Failures in the payment provider call inside checkout. The pod, its restarts and the deployment history show no infrastructure problem.",
+      "timeline": [
+        {"timestamp": "2026-12-14T14:02:32Z", "source": "loki", "description": "First payment provider error on POST /checkout."},
+        {"timestamp": "2026-12-14T14:03:45Z", "source": "alertmanager", "description": "CheckoutHighErrorRate (critical) fires at 49.6% 5xx."},
+        {"timestamp": "2026-12-14T14:12:30Z", "source": "loki", "description": "Last payment provider error."},
+        {"timestamp": "2026-12-14T14:13:00Z", "source": "prometheus", "description": "5xx ratio back to 0%."},
+        {"timestamp": "2026-12-14T14:13:25Z", "source": "alertmanager", "description": "CheckoutHighErrorRate resolves."}
+      ],
+      "postmortemMarkdown": "# Postmortem: 5xx spike on checkout\n\n**Status:** resolved · **Severity:** critical · **Duration:** 14:03:45 → 14:13:25 UTC (about 10 min)\n\n## Summary\n\nAbout **50% of requests** to `demo/checkout` returned 500 for ten minutes. Each failure logged `checkout failed: payment provider returned an error`. The service recovered without intervention.\n\n## Impact\n\n- Roughly half of the checkout attempts in the window failed.\n- No pod restarts and no other service affected.\n\n## Timeline (UTC)\n\n- **14:02:32** first payment provider error in the logs\n- **14:02:40** 5xx ratio crosses the 10% threshold\n- **14:03:45** `CheckoutHighErrorRate` fires\n- **14:12:30** last payment provider error\n- **14:13:25** alert resolves\n\n## Root cause\n\nThe payment provider call inside checkout failed for about half of the requests, and checkout turns that failure into a 500. The pod stayed Ready with 0 restarts and there was no rollout, so the cause is not the deployment or the node.\n\n## What went well\n\n- The alert fired about a minute after the errors started.\n- Logs, metrics and pod state pointed at the same place.\n\n## Action items\n\n1. Confirm with the payment provider whether it was degraded between 14:02 and 14:12.\n2. Add a retry with backoff, or a clear user-facing error, around the payment call.\n3. Track the payment call error rate as its own metric, separate from the HTTP 5xx ratio.\n\n## Evidence used\n\n```\n{namespace=\"demo\", app=\"checkout\"} | json | level=\"ERROR\"\nsum by (namespace, service) (rate(http_requests_total{namespace=\"demo\", code=~\"5..\"}[1m]))\n```\n",
+      "model": "claude-sonnet-5-5",
+      "llm": true,
+      "generatedAt": "2026-12-14T14:13:41Z"
+    }
+  ],
+  "errors": []
+}

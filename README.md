@@ -1,5 +1,11 @@
 # chiron-project
 
+## Website
+
+Landing page com um replay interativo de incidentes gravados: https://lucasoliveira-taller.github.io/chiron-project/
+
+O site é estático, fica em `site/` e é publicado pelo workflow `.github/workflows/pages.yml` a cada push na `main` que mude `site/**`. Para ligar uma única vez: **Settings → Pages → Source: GitHub Actions**. Para ver localmente, sirva a raiz do repositório (por exemplo `python -m http.server`) e abra `/site/`. O kit de divulgação (post, texto da submissão e imagens) está em `marketing/`; `bash marketing/render-images.sh` regenera os PNG a partir das fontes SVG/HTML.
+
 ## Ambiente de demo (kind)
 
 Um cluster kind local, `copilot-demo`, com observabilidade completa e um app que falha sob demanda, para gerar incidentes reais para o Incident Copilot.

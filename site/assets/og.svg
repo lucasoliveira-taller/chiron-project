@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- Source of og.png (1200x630). Re-render with: bash marketing/render-images.sh. -->
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#1a2430" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="glow" cx="0.85" cy="0" r="0.8">
+      <stop offset="0" stop-color="#ffb02e" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#ffb02e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0b0f14"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+
+  <g font-family="Segoe UI, system-ui, Arial, sans-serif">
+    <circle cx="74" cy="86" r="9" fill="#ff6b5e"/>
+    <text x="96" y="95" font-family="Consolas, monospace" font-size="28" font-weight="700" fill="#e6edf3">Incident Copilot</text>
+    <text x="64" y="210" font-size="56" font-weight="700" fill="#e6edf3">The alert fires.</text>
+    <text x="64" y="276" font-size="56" font-weight="700" fill="#ffb02e">The evidence is</text>
+    <text x="64" y="342" font-size="56" font-weight="700" fill="#ffb02e">already on the table.</text>
+    <text x="64" y="410" font-size="24" fill="#a3b3c2">Alertmanager → Prometheus · Loki · Kubernetes</text>
+    <text x="64" y="444" font-size="24" fill="#a3b3c2">→ OpenAI or Claude → triage and postmortem</text>
+
+    <rect x="64" y="510" width="330" height="56" rx="8" fill="#ffb02e"/>
+    <text x="229" y="546" font-size="24" font-weight="700" fill="#17110a" text-anchor="middle">Trigger an incident ›</text>
+    <text x="416" y="546" font-family="Consolas, monospace" font-size="20" fill="#a3b3c2">replay in your browser · #ChironChallenge</text>
+  </g>
+
+  <g font-family="Consolas, monospace" transform="translate(770 130)">
+    <rect width="370" height="96" rx="8" fill="#18222d" stroke="#263444"/>
+    <rect width="4" height="96" fill="#ff6b5e"/>
+    <rect x="18" y="18" width="70" height="24" rx="4" fill="none" stroke="#ff6b5e"/>
+    <text x="53" y="35" font-size="13" font-weight="700" fill="#ff6b5e" text-anchor="middle">FIRING</text>
+    <text x="100" y="36" font-size="17" font-weight="700" fill="#e6edf3">CheckoutHighErrorRate</text>
+    <text x="18" y="72" font-size="15" fill="#a3b3c2">49.6% 5xx on demo/checkout</text>
+
+    <g transform="translate(0 116)">
+      <rect width="118" height="74" rx="6" fill="#0b0f14" stroke="#263444"/>
+      <rect width="118" height="3" fill="#ff9150"/>
+      <text x="12" y="28" font-size="13" font-weight="700" fill="#ff9150">PROMETHEUS</text>
+      <polyline points="12,60 36,60 46,40 70,38 94,41 106,39" fill="none" stroke="#ff9150" stroke-width="2"/>
+      <rect x="126" width="118" height="74" rx="6" fill="#0b0f14" stroke="#263444"/>
+      <rect x="126" width="118" height="3" fill="#f5d04c"/>
+      <text x="138" y="28" font-size="13" font-weight="700" fill="#f5d04c">LOKI</text>
+      <text x="138" y="50" font-size="12" fill="#a3b3c2">level=ERROR</text>
+      <text x="138" y="64" font-size="12" fill="#a3b3c2">code=500</text>
+      <rect x="252" width="118" height="74" rx="6" fill="#0b0f14" stroke="#263444"/>
+      <rect x="252" width="118" height="3" fill="#6cb2ff"/>
+      <text x="264" y="28" font-size="13" font-weight="700" fill="#6cb2ff">KUBERNETES</text>
+      <text x="264" y="50" font-size="12" fill="#a3b3c2">Running</text>
+      <text x="264" y="64" font-size="12" fill="#a3b3c2">0 restarts</text>
+    </g>
+
+    <g transform="translate(0 210)">
+      <rect width="370" height="150" rx="8" fill="#18222d" stroke="#263444"/>
+      <rect width="4" height="150" fill="#ffb02e"/>
+      <text x="18" y="32" font-size="17" font-weight="700" fill="#e6edf3">Triage</text>
+      <text x="18" y="62" font-size="12" font-weight="700" fill="#a3b3c2">PROBABLECAUSE</text>
+      <text x="18" y="86" font-family="Segoe UI, system-ui, Arial, sans-serif" font-size="15" fill="#e6edf3">checkout returns 500 when its call</text>
+      <text x="18" y="108" font-family="Segoe UI, system-ui, Arial, sans-serif" font-size="15" fill="#e6edf3">to the payment provider fails; no</text>
+      <text x="18" y="130" font-family="Segoe UI, system-ui, Arial, sans-serif" font-size="15" fill="#e6edf3">crash, no rollout.</text>
+    </g>
+  </g>
+</svg>

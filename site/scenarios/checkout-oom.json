@@ -1,0 +1,149 @@
+{
+  "id": "b83e07d5c1a94f62",
+  "groupKey": "{}:{alertname=\"PodRestarting\", namespace=\"demo\"}",
+  "status": "resolved",
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "PodRestarting",
+        "container": "checkout",
+        "namespace": "demo",
+        "pod": "checkout-7d9f6c5b8-x2kqp",
+        "severity": "critical"
+      },
+      "annotations": {
+        "summary": "Pod checkout-7d9f6c5b8-x2kqp is restarting",
+        "description": "Container checkout of demo/checkout-7d9f6c5b8-x2kqp restarted in the last 5 minutes or is in CrashLoopBackOff (for example after being OOMKilled). Check kube_pod_container_status_last_terminated_reason and the pod events."
+      },
+      "startsAt": "2026-12-14T14:21:52Z",
+      "endsAt": "2026-12-14T14:26:52Z",
+      "generatorURL": "http://kube-prometheus-stack-prometheus.monitoring:9090/graph?g0.expr=sum+by+%28namespace%2C+pod%2C+container%29+%28increase%28kube_pod_container_status_restarts_total%7Bnamespace%3D%22demo%22%7D%5B5m%5D%29%29+%3E+0&g0.tab=1",
+      "fingerprint": "e41a7c90b25d38f1"
+    }
+  ],
+  "commonLabels": {
+    "alertname": "PodRestarting",
+    "container": "checkout",
+    "namespace": "demo",
+    "pod": "checkout-7d9f6c5b8-x2kqp",
+    "severity": "critical"
+  },
+  "startedAt": "2026-12-14T14:21:52Z",
+  "endedAt": "2026-12-14T14:27:02Z",
+  "evidence": [
+    {
+      "source": "prometheus",
+      "kind": "metric",
+      "title": "Restarts of demo/checkout-7d9f6c5b8-x2kqp (5m)",
+      "timestamp": "2026-12-14T14:21:52Z",
+      "summary": "One restart of container checkout at about 14:21:40; increase over 5m stays at 1 until 14:26, then returns to 0. No second restart.",
+      "data": {
+        "query": "sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{namespace=\"demo\"}[5m]))",
+        "threshold": 0,
+        "values": [
+          [1797257880, "0"], [1797257940, "0"], [1797258000, "0"], [1797258060, "0"],
+          [1797258120, "1"], [1797258180, "1"], [1797258240, "1"], [1797258300, "1"],
+          [1797258360, "1"], [1797258420, "0"], [1797258480, "0"]
+        ]
+      }
+    },
+    {
+      "source": "prometheus",
+      "kind": "metric",
+      "title": "Last terminated reason of checkout",
+      "timestamp": "2026-12-14T14:21:52Z",
+      "summary": "kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"} = 1 for container checkout.",
+      "data": {
+        "query": "kube_pod_container_status_last_terminated_reason{namespace=\"demo\", container=\"checkout\"}",
+        "result": "reason=\"OOMKilled\" 1"
+      }
+    },
+    {
+      "source": "loki",
+      "kind": "log_lines",
+      "title": "Last log lines of checkout before the restart",
+      "timestamp": "2026-12-14T14:21:31Z",
+      "summary": "At 14:21:31 checkout logs \"chaos: memory leak started\", then \"chaos: leaking memory\" every 100 ms up to leaked_mib=61. The next line is \"checkout listening\" at 14:21:39, from the restarted container. No ERROR lines.",
+      "data": {
+        "query": "{namespace=\"demo\", app=\"checkout\"} | json | level=~\"WARN|ERROR\"",
+        "lines": [
+          "{\"time\":\"2026-12-14T14:21:31.204Z\",\"level\":\"WARN\",\"msg\":\"chaos: memory leak started\"}",
+          "{\"time\":\"2026-12-14T14:21:31.305Z\",\"level\":\"WARN\",\"msg\":\"chaos: leaking memory\",\"leaked_mib\":1}",
+          "{\"time\":\"2026-12-14T14:21:37.215Z\",\"level\":\"WARN\",\"msg\":\"chaos: leaking memory\",\"leaked_mib\":60}",
+          "{\"time\":\"2026-12-14T14:21:37.316Z\",\"level\":\"WARN\",\"msg\":\"chaos: leaking memory\",\"leaked_mib\":61}",
+          "{\"time\":\"2026-12-14T14:21:39.870Z\",\"level\":\"INFO\",\"msg\":\"checkout listening\",\"addr\":\":8080\"}"
+        ]
+      }
+    },
+    {
+      "source": "kubernetes",
+      "kind": "pod_status",
+      "title": "Pod demo/checkout-7d9f6c5b8-x2kqp",
+      "timestamp": "2026-12-14T14:21:38Z",
+      "summary": "Container checkout: lastState terminated, reason OOMKilled, exit code 137 at 14:21:38. Memory limit 64Mi. Running again since 14:21:39, restartCount 1.",
+      "data": {
+        "phase": "Running",
+        "restartCount": 1,
+        "lastState": {"reason": "OOMKilled", "exitCode": 137, "finishedAt": "2026-12-14T14:21:38Z"},
+        "memoryLimit": "64Mi"
+      }
+    },
+    {
+      "source": "kubernetes",
+      "kind": "k8s_event",
+      "title": "Events of pod checkout-7d9f6c5b8-x2kqp",
+      "timestamp": "2026-12-14T14:21:39Z",
+      "summary": "Normal Pulled \"Container image checkout:dev already present on machine\", then Created and Started at 14:21:39. No BackOff.",
+      "data": {
+        "events": ["Normal Pulled", "Normal Created", "Normal Started"]
+      }
+    },
+    {
+      "source": "kubernetes",
+      "kind": "rollout",
+      "title": "Deployment demo/checkout",
+      "timestamp": "2026-12-14T09:12:04Z",
+      "summary": "No rollout in the incident window: revision 1, last changed at 09:12, 1/1 replicas available.",
+      "data": {
+        "revision": 1,
+        "replicas": 1,
+        "available": 1
+      }
+    }
+  ],
+  "analyses": [
+    {
+      "mode": "triage",
+      "summary": "The checkout container was OOMKilled at 14:21:38 and restarted. It is Running again; there is a single replica, so checkout was unavailable while it restarted.",
+      "probableCause": "Memory grew until the container hit its 64Mi limit: the logs show a memory leak starting at 14:21:31 and climbing to 61 MiB, followed by OOMKilled (exit code 137). No rollout, so it is not a new version.",
+      "timeline": [
+        {"timestamp": "2026-12-14T14:21:31Z", "source": "loki", "description": "checkout logs \"chaos: memory leak started\"."},
+        {"timestamp": "2026-12-14T14:21:37Z", "source": "loki", "description": "Last log before the kill: leaked_mib=61 (limit 64Mi)."},
+        {"timestamp": "2026-12-14T14:21:38Z", "source": "kubernetes", "description": "Container checkout terminated: OOMKilled, exit code 137."},
+        {"timestamp": "2026-12-14T14:21:39Z", "source": "kubernetes", "description": "Container restarted (restartCount 1)."},
+        {"timestamp": "2026-12-14T14:21:52Z", "source": "alertmanager", "description": "PodRestarting (critical) fires."}
+      ],
+      "model": "claude-sonnet-5-5",
+      "llm": true,
+      "generatedAt": "2026-12-14T14:22:09Z"
+    },
+    {
+      "mode": "postmortem",
+      "summary": "A memory leak in checkout pushed the container to its 64Mi limit and it was OOMKilled once at 14:21:38. Kubernetes restarted it within a second, the leak did not come back, and the alert resolved five minutes later.",
+      "probableCause": "Unbounded memory growth inside checkout (a leak started at 14:21:31), killed by the kernel at the 64Mi limit.",
+      "timeline": [
+        {"timestamp": "2026-12-14T14:21:31Z", "source": "loki", "description": "Memory leak starts."},
+        {"timestamp": "2026-12-14T14:21:38Z", "source": "kubernetes", "description": "OOMKilled, exit code 137."},
+        {"timestamp": "2026-12-14T14:21:39Z", "source": "kubernetes", "description": "Container restarted."},
+        {"timestamp": "2026-12-14T14:21:52Z", "source": "alertmanager", "description": "PodRestarting fires."},
+        {"timestamp": "2026-12-14T14:27:02Z", "source": "alertmanager", "description": "PodRestarting resolves; no new restart in 5 minutes."}
+      ],
+      "postmortemMarkdown": "# Postmortem: checkout OOMKilled\n\n**Status:** resolved · **Severity:** critical · **Duration:** 14:21:52 → 14:27:02 UTC (about 5 min)\n\n## Summary\n\nThe `checkout` container in `demo/checkout-7d9f6c5b8-x2kqp` leaked memory until it reached its **64Mi limit** and was **OOMKilled** (exit code 137). Kubernetes restarted it immediately and it stayed healthy afterwards.\n\n## Impact\n\n- `checkout` runs a single replica, so requests failed while the container restarted.\n- One restart in total; no CrashLoopBackOff.\n\n## Timeline (UTC)\n\n- **14:21:31** `chaos: memory leak started`\n- **14:21:37** last log line, `leaked_mib=61`\n- **14:21:38** container OOMKilled\n- **14:21:39** container restarted\n- **14:21:52** `PodRestarting` fires\n- **14:27:02** alert resolves\n\n## Root cause\n\nMemory grew by about 10 MiB per second from 14:21:31 and the kernel killed the container at the limit. The memory is not freed by the application, so only the restart recovered it.\n\n## What went well\n\n- The restart was automatic and the leak did not return.\n- `kube_pod_container_status_last_terminated_reason` and the pod status both said OOMKilled, which made the cause clear.\n\n## Action items\n\n1. Find and fix the allocation that grows without bound.\n2. Run at least two replicas so one restart does not take checkout down.\n3. Alert on memory working set approaching the limit, before the kill.\n\n## Evidence used\n\n```\nkube_pod_container_status_last_terminated_reason{namespace=\"demo\", container=\"checkout\"}\n{namespace=\"demo\", app=\"checkout\"} | json | level=~\"WARN|ERROR\"\n```\n",
+      "model": "claude-sonnet-5-5",
+      "llm": true,
+      "generatedAt": "2026-12-14T14:27:18Z"
+    }
+  ],
+  "errors": []
+}
