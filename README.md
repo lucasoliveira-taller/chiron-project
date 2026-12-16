@@ -23,6 +23,9 @@ Alertmanager ─POST /webhook/alertmanager─▶ lifecycle (one incident per gro
 | `GET /healthz` | `200` `{"status":"ok"}` |
 | `GET /api/incidents` | Incidents as JSON, most recently started first. |
 | `GET /api/incidents/{id}` | One incident; `404` if unknown. |
+| `GET /` | Web UI: incident list, refreshed every 10 s. |
+| `GET /incidents/{id}` | Web UI: alerts, triage, timeline, evidence, postmortem, errors. |
+| `GET /incidents/{id}/postmortem.md` | Postmortem as Markdown; `404` until the incident resolves. |
 
 There is no authentication, and incidents are kept in memory (lost when the
 pod restarts).
@@ -39,8 +42,8 @@ All environment variables are optional.
 | `ANTHROPIC_API_KEY` | — | Claude summarizer. Without it the deterministic summarizer is used. Secret. |
 | `LLM_MODEL` | — | Model id for the Claude summarizer |
 | `REPORT_LANGUAGE` | — | Language of the LLM-generated reports |
-| `SLACK_WEBHOOK_URL` | — | Slack notifier. Secret. |
-| `PUBLIC_URL` | — | Base URL used in links to the Copilot UI |
+| `SLACK_WEBHOOK_URL` | — | Slack notifier (incoming webhook, Block Kit); registered only when set. A failed post is retried once and recorded on the incident. Secret. |
+| `PUBLIC_URL` | — | Base URL of the links in Slack messages (`PUBLIC_URL/incidents/{id}`); the manifest sets `http://localhost:8080` for `make copilot-ui` |
 
 Secrets are never logged nor returned by the API. With nothing set, the
 Copilot runs with the deterministic summarizer and the log notifier.
@@ -56,6 +59,8 @@ Copilot runs with the deterministic summarizer and the log notifier.
   where collectors, the summarizer and notifiers are registered and extra
   HTTP routes are added to `App.Mux`.
 - `internal/server`: HTTP handlers.
+- `internal/ui`: server-rendered web UI, templates embedded in the binary.
+- `internal/notifier/slack`: Slack incoming-webhook notifier.
 - Reference implementations: `internal/store/memory`,
   `internal/summarizer/deterministic`, `internal/notifier/lognotifier`.
 - `testdata/alertmanager`: example firing/resolved payloads.
@@ -65,6 +70,7 @@ Copilot runs with the deterministic summarizer and the log notifier.
 ```sh
 make test             # go test ./...
 make copilot-deploy   # build image, kind load, apply deploy/copilot (KIND_CLUSTER=copilot-demo)
+make copilot-ui       # port-forward the UI to http://localhost:8080
 ```
 
 `make copilot-deploy` also creates the optional Secret

@@ -9,9 +9,11 @@ import (
 
 	"incidentcopilot/internal/core"
 	"incidentcopilot/internal/notifier/lognotifier"
+	"incidentcopilot/internal/notifier/slack"
 	"incidentcopilot/internal/server"
 	"incidentcopilot/internal/store/memory"
 	"incidentcopilot/internal/summarizer/deterministic"
+	"incidentcopilot/internal/ui"
 )
 
 // App is an assembled Copilot.
@@ -34,8 +36,9 @@ func New(cfg Config, log *slog.Logger) *App {
 	// cfg.AnthropicAPIKey is set.
 
 	notifiers := []core.Notifier{lognotifier.Notifier{Logger: log}}
-	// The Slack notifier (work order 5) is appended here when
-	// cfg.SlackWebhookURL is set.
+	if cfg.SlackWebhookURL != "" {
+		notifiers = append(notifiers, slack.New(cfg.SlackWebhookURL, cfg.PublicURL, log))
+	}
 
 	svc := core.NewService(core.Config{
 		Store:      memory.New(),
@@ -47,5 +50,6 @@ func New(cfg Config, log *slog.Logger) *App {
 	})
 	mux := http.NewServeMux()
 	server.Register(mux, svc, log)
+	ui.Register(mux, svc.Store(), log)
 	return &App{Service: svc, Mux: mux}
 }

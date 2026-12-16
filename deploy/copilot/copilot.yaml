@@ -75,6 +75,9 @@ spec:
               value: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
             - name: LOKI_URL
               value: http://loki.logging.svc:3100
+            # Base of the links posted to Slack; `make copilot-ui` serves the UI there.
+            - name: PUBLIC_URL
+              value: http://localhost:8080
             # Optional secret, created outside git by `make copilot-secret`.
             - name: ANTHROPIC_API_KEY
               valueFrom:

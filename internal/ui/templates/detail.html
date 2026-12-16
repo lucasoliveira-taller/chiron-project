@@ -1,0 +1,71 @@
+{{define "detail.html"}}{{$inc := .Incident}}{{template "head" (page (or (label $inc "alertname") $inc.GroupKey) false)}}
+<h1>{{or (label $inc "alertname") $inc.GroupKey}} <span class="badge {{$inc.Status}}">{{$inc.Status}}</span>
+{{with .Latest}}{{if .LLM}}<span class="badge llm">LLM · {{provider .Model}} · {{.Model}}</span>{{else}}<span class="badge deterministic">Deterministic (no LLM)</span>{{end}}{{end}}</h1>
+<p class="muted">Namespace {{label $inc "namespace"}} · severity {{label $inc "severity"}} · started {{time $inc.StartedAt}} · duration {{duration $inc}} · id <code>{{$inc.ID}}</code></p>
+
+<section id="alerts">
+<h2>Alerts</h2>
+<table>
+<thead><tr><th>Status</th><th>Alert</th><th>Summary</th><th>Started</th></tr></thead>
+<tbody>
+{{range $inc.Alerts}}<tr><td><span class="badge {{.Status}}">{{.Status}}</span></td><td>{{index .Labels "alertname"}}</td><td>{{index .Annotations "summary"}}</td><td>{{time .StartsAt}}</td></tr>
+{{end}}</tbody>
+</table>
+</section>
+
+<section id="triage">
+<h2>Triage</h2>
+{{with .Triage}}
+<p><strong>Summary:</strong> {{.Summary}}</p>
+<p><strong>Probable cause:</strong> {{.ProbableCause}}</p>
+<p class="muted">{{if .LLM}}LLM · {{provider .Model}} · {{.Model}}{{else}}Deterministic{{end}} · {{time .GeneratedAt}}</p>
+{{else}}<p class="muted">The triage is not ready yet.</p>{{end}}
+</section>
+
+<section id="timeline">
+<h2>Timeline</h2>
+{{with .Latest}}{{if .Timeline}}
+<table>
+<thead><tr><th>Time</th><th>Source</th><th>Event</th></tr></thead>
+<tbody>
+{{range .Timeline}}<tr><td>{{time .Timestamp}}</td><td>{{.Source}}</td><td>{{.Description}}</td></tr>
+{{end}}</tbody>
+</table>
+{{else}}<p class="muted">No timeline events.</p>{{end}}{{else}}<p class="muted">No analysis yet.</p>{{end}}
+</section>
+
+<section id="evidence">
+<h2>Evidence</h2>
+{{range .Evidence}}
+<details open>
+<summary>{{.Source}} ({{len .Items}})</summary>
+{{range .Items}}
+<details>
+<summary>{{.Title}} <span class="muted">· {{.Kind}} · {{time .Timestamp}}</span></summary>
+<pre>{{.Summary}}</pre>
+</details>
+{{end}}
+</details>
+{{else}}<p class="muted">No evidence collected.</p>{{end}}
+</section>
+
+<section id="postmortem">
+<h2>Postmortem</h2>
+{{with .Postmortem}}
+<p><a href="/incidents/{{$inc.ID}}/postmortem.md">Download Markdown</a></p>
+{{markdown .PostmortemMarkdown}}
+{{else}}<p class="muted">The postmortem is written when the incident resolves.</p>{{end}}
+</section>
+
+<section id="errors">
+<h2>Pipeline errors</h2>
+{{if $inc.Errors}}
+<table>
+<thead><tr><th>Time</th><th>Stage</th><th>Component</th><th>Message</th></tr></thead>
+<tbody>
+{{range $inc.Errors}}<tr><td>{{time .Time}}</td><td>{{.Stage}}</td><td>{{.Component}}</td><td>{{.Message}}</td></tr>
+{{end}}</tbody>
+</table>
+{{else}}<p class="muted">No errors.</p>{{end}}
+</section>
+{{template "foot"}}{{end}}
