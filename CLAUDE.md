@@ -1,3 +1,7 @@
+Project rules live in AGENTS.md (imported below); subagents live in `.claude/agents/`.
+
+@AGENTS.md
+
 <!-- chiron-memory:start -->
 # Project memory (chiron-memory)
 
