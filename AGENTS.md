@@ -34,6 +34,10 @@ change.
 - `deploy/`: kind config, Kubernetes manifests, Helm values, observability
   config (Prometheus rules, Alertmanager, Loki).
 - `Makefile`: the entry point for everything you run. `scripts/` holds helper scripts.
+- `site/`: the static landing page (GitHub Pages, published by
+  `.github/workflows/pages.yml`), with a replay of recorded incidents in
+  `site/scenarios/`. It does not depend on the Go code. `marketing/` holds the
+  challenge post, submission text and share images.
 
 ## Core contracts
 

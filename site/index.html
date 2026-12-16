@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incident Copilot: from alert to probable cause</title>
+  <meta name="description" content="Incident Copilot takes an Alertmanager alert, gathers evidence from Prometheus, Loki and Kubernetes, and writes the triage and the postmortem draft with OpenAI or Claude. Replay a recorded incident in your browser.">
+  <meta name="theme-color" content="#0b0f14">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Incident Copilot: from alert to probable cause">
+  <meta property="og:description" content="Trigger an incident and watch the Copilot gather evidence, triage it and draft the postmortem. No sign-up, no install.">
+  <meta property="og:url" content="https://lucasoliveira-taller.github.io/chiron-project/">
+  <meta property="og:image" content="https://lucasoliveira-taller.github.io/chiron-project/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Incident Copilot: alert, evidence from Prometheus, Loki and Kubernetes, triage and postmortem">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Incident Copilot: from alert to probable cause">
+  <meta name="twitter:description" content="Trigger an incident and watch the Copilot gather evidence, triage it and draft the postmortem. No sign-up, no install.">
+  <meta name="twitter:image" content="https://lucasoliveira-taller.github.io/chiron-project/assets/og.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top"><span class="brand-dot" aria-hidden="true"></span>Incident Copilot</a>
+      <nav aria-label="Sections">
+        <a href="#replay">Replay</a>
+        <a href="#how">How it works</a>
+        <a href="#run">Run it</a>
+        <a href="https://github.com/lucasoliveira-taller/chiron-project">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap">
+        <p class="eyebrow">#ChironChallenge · open source</p>
+        <h1>The alert fires.<br><span class="accent">The evidence is already on the table.</span></h1>
+        <p class="lede">Incident Copilot takes an Alertmanager alert, pulls metrics, logs and cluster state on its own, and posts a triage with the probable cause. When the incident resolves, it drafts the postmortem.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="#replay">Trigger an incident</a>
+          <a class="btn btn-ghost" href="https://github.com/lucasoliveira-taller/chiron-project">View the repository</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="problem" aria-labelledby="problem-title">
+      <div class="wrap">
+        <h2 id="problem-title">On call, mid-incident</h2>
+        <div class="grid-3">
+          <div class="card">
+            <h3>The page says little</h3>
+            <p>"High 5xx rate on checkout." That is the whole message, and it arrives when you are least ready for it.</p>
+          </div>
+          <div class="card">
+            <h3>Three tools, one question</h3>
+            <p>You open Prometheus for the graph, Loki for the errors and <code>kubectl</code> for restarts and rollouts, and stitch a timeline together by hand.</p>
+          </div>
+          <div class="card">
+            <h3>Then the postmortem</h3>
+            <p>Once it is over, someone rebuilds the same timeline from memory and chat scrollback to write it down.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section replay-section" id="replay" aria-labelledby="replay-title">
+      <div class="wrap">
+        <h2 id="replay-title">Trigger an incident</h2>
+        <p class="notice"><strong>Recorded replay.</strong> What follows is a scenario recorded from the local demo and played back in your browser. It is not the Copilot running live. To run the real thing, see <a href="#run">Run it locally</a>.</p>
+
+        <div class="console">
+          <div class="console-bar">
+            <fieldset class="scenarios">
+              <legend>Scenario</legend>
+              <label class="scenario">
+                <input type="radio" name="scenario" value="checkout-errors" checked>
+                <span><strong>5xx spike on checkout</strong><small>make chaos-errors</small></span>
+              </label>
+              <label class="scenario">
+                <input type="radio" name="scenario" value="checkout-oom">
+                <span><strong>checkout OOMKilled</strong><small>make chaos-oom</small></span>
+              </label>
+            </fieldset>
+            <div class="controls">
+              <button type="button" class="btn btn-primary" id="trigger">Trigger</button>
+              <button type="button" class="btn btn-ghost" id="restart" disabled>Restart</button>
+              <button type="button" class="btn btn-ghost" id="skip" disabled>Skip to end</button>
+            </div>
+          </div>
+          <div class="console-status">
+            <span class="pill pill-idle" id="status">idle</span>
+            <span class="console-id" id="incident-id">no incident</span>
+          </div>
+          <div class="feed" id="feed" tabindex="0" role="region" aria-label="Incident replay">
+            <p class="feed-empty">Pick a scenario and press <strong>Trigger</strong>.</p>
+          </div>
+          <p class="visually-hidden" id="announcer" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title">How it works</h2>
+        <ol class="flow" aria-label="Pipeline">
+          <li class="node">
+            <span class="node-kicker">1 · webhook</span>
+            <strong>Alertmanager</strong>
+            <span>sends the alert group to the Copilot, which opens one incident per group</span>
+          </li>
+          <li class="node node-sources">
+            <span class="node-kicker">2 · collectors, in parallel</span>
+            <strong>Evidence</strong>
+            <span class="src src-prometheus">Prometheus · the alert series in the window</span>
+            <span class="src src-loki">Loki · error logs</span>
+            <span class="src src-kubernetes">Kubernetes · events, pod status, OOMKilled, rollouts</span>
+          </li>
+          <li class="node">
+            <span class="node-kicker">3 · summarizer</span>
+            <strong>LLM: OpenAI or Claude</strong>
+            <span>picked with <code>LLM_PROVIDER</code>; a deterministic summarizer covers the no-key case</span>
+          </li>
+          <li class="node">
+            <span class="node-kicker">4 · analysis</span>
+            <strong>Triage, then postmortem</strong>
+            <span>triage when the incident opens, postmortem draft when it resolves</span>
+          </li>
+          <li class="node">
+            <span class="node-kicker">5 · delivery</span>
+            <strong>Web UI and Slack</strong>
+            <span>the incident, its evidence and both analyses</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="chiron" aria-labelledby="chiron-title">
+      <div class="wrap">
+        <h2 id="chiron-title">Built with Chiron</h2>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Planned as a milestone</h3>
+            <p>The project was planned in Chiron as a milestone of work orders: the kind environment, the core, three collectors, LLM analysis, UI and Slack, the demo, the agent subagents, and this landing page.</p>
+          </div>
+          <div class="card">
+            <h3>Executed in parallel</h3>
+            <p>Coding agents (Claude Code) ran the work orders in parallel, each on its own branch, using the repository's own subagents in <code>.claude/agents</code> and <code>.cursor/rules</code>.</p>
+          </div>
+          <div class="card">
+            <h3>Reviewed against criteria</h3>
+            <p>Chiron's architect reviewed every delivery against the work order's acceptance criteria.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="run" aria-labelledby="run-title">
+      <div class="wrap">
+        <h2 id="run-title">Run it locally</h2>
+        <p>You need Docker, kind, kubectl, helm and make. On Windows, use Git Bash.</p>
+        <pre class="terminal"><code><span class="c"># kind + kube-prometheus-stack + Loki + Alloy + the checkout app</span>
+make cluster-up
+
+<span class="c"># inject a failure into checkout</span>
+make chaos-errors    <span class="c"># ~50% of requests return 5xx</span>
+make chaos-latency   <span class="c"># +1500 ms per request</span>
+make chaos-oom       <span class="c"># leaks memory until the pod is OOMKilled</span>
+
+<span class="c"># back to normal: the alerts resolve</span>
+make chaos-reset</code></pre>
+        <p>A one-command walkthrough, <code>make demo</code>, is part of the same milestone. See the <a href="https://github.com/lucasoliveira-taller/chiron-project">README</a> for details.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Incident Copilot · a #ChironChallenge project</span>
+      <span>
+        <a href="https://github.com/lucasoliveira-taller/chiron-project">Repository</a>
+        · <a href="https://challenge.taller.ai/projects">Vote at challenge.taller.ai/projects</a>
+      </span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
