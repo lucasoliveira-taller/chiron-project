@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"incidentcopilot/internal/collector/loki"
 	"incidentcopilot/internal/core"
 	"incidentcopilot/internal/notifier/lognotifier"
 	"incidentcopilot/internal/notifier/slack"
@@ -29,6 +30,9 @@ func New(cfg Config, log *slog.Logger) *App {
 	var collectors []core.Collector
 	// Collectors (work order 3) are registered here, e.g. when
 	// cfg.PrometheusURL / cfg.LokiURL are set and for Kubernetes in-cluster.
+	if cfg.LokiURL != "" {
+		collectors = append(collectors, loki.Collector{URL: cfg.LokiURL})
+	}
 
 	fallback := deterministic.Summarizer{}
 	var summarizer core.Summarizer = fallback
