@@ -1,0 +1,126 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: copilot
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: incident-copilot
+  namespace: copilot
+---
+# Read-only access for the Kubernetes collector (work order 3). Alerts can come
+# from any namespace, so this is cluster-wide, limited to these resources.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: incident-copilot-read
+rules:
+  - apiGroups: [""]
+    resources: ["events", "pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: incident-copilot-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: incident-copilot-read
+subjects:
+  - kind: ServiceAccount
+    name: incident-copilot
+    namespace: copilot
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: incident-copilot
+  namespace: copilot
+  labels:
+    app: incident-copilot
+spec:
+  replicas: 1 # incidents live in memory: keep a single replica
+  selector:
+    matchLabels:
+      app: incident-copilot
+  template:
+    metadata:
+      labels:
+        app: incident-copilot
+    spec:
+      serviceAccountName: incident-copilot
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: copilot
+          image: incident-copilot:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: LISTEN_ADDR
+              value: ":8080"
+            - name: PROMETHEUS_URL
+              value: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+            - name: LOKI_URL
+              value: http://loki.logging.svc:3100
+            # Optional secret, created outside git by `make copilot-secret`.
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: incident-copilot-secrets
+                  key: ANTHROPIC_API_KEY
+                  optional: true
+            - name: SLACK_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: incident-copilot-secrets
+                  key: SLACK_WEBHOOK_URL
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: incident-copilot
+  namespace: copilot
+  labels:
+    app: incident-copilot
+spec:
+  selector:
+    app: incident-copilot
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
