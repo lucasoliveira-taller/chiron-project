@@ -2,6 +2,7 @@ package ui_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -134,11 +135,17 @@ func TestListPages(t *testing.T) {
 		first     string // most recent incident on the page
 		rows      int
 		prev, nxt bool
+		distinct  bool // one of the real pages, counted in the "listed once" check
 	}{
-		{"/", "inc119", 50, false, true},
-		{"/?page=2", "inc069", 50, true, true},
-		{"/?page=3", "inc019", 20, true, false},
-		{"/?page=99999999999999999999", "inc119", 50, false, true}, // invalid: first page
+		{"/", "inc119", 50, false, true, true},
+		{"/?page=2", "inc069", 50, true, true, true},
+		{"/?page=3", "inc019", 20, true, false, true},
+		// Invalid values fall back to the first page.
+		{"/?page=99999999999999999999", "inc119", 50, false, true, false},
+		{"/?page=abc", "inc119", 50, false, true, false},
+		{"/?page=-3", "inc119", 50, false, true, false},
+		{"/?page=0", "inc119", 50, false, true, false},
+		{"/?page=1000001", "inc119", 50, false, true, false}, // above maxPage
 	}
 	seen := map[string]int{}
 	for _, tt := range tests {
@@ -151,7 +158,7 @@ func TestListPages(t *testing.T) {
 			if strings.Contains(body, "← Newer") != tt.prev || strings.Contains(body, "Older →") != tt.nxt {
 				t.Errorf("navigation links: want newer=%v older=%v", tt.prev, tt.nxt)
 			}
-			if !strings.Contains(tt.path, "9999") {
+			if tt.distinct {
 				for _, inc := range incs {
 					if strings.Contains(body, `/incidents/`+inc.ID+`"`) {
 						seen[inc.ID]++
@@ -164,6 +171,40 @@ func TestListPages(t *testing.T) {
 		if seen[inc.ID] != 1 {
 			t.Errorf("%s listed %d times across pages, want once", inc.ID, seen[inc.ID])
 		}
+	}
+}
+
+func TestListPageAfterLast(t *testing.T) {
+	srv := newServer(t, incident("only", "Alert", time.Now()))
+	code, _, body := get(t, srv, "/?page=4")
+	if code != http.StatusOK || !strings.Contains(body, "No incidents on this page") || !strings.Contains(body, "Back to the first page") {
+		t.Fatalf("got %d: %s", code, body)
+	}
+}
+
+// failingStore fails every read, to check the UI's error handling.
+type failingStore struct{ core.Store }
+
+func (failingStore) Get(context.Context, string) (core.Incident, error) {
+	return core.Incident{}, errors.New("store down")
+}
+
+func (failingStore) List(context.Context, int) ([]core.Incident, error) {
+	return nil, errors.New("store down")
+}
+
+func TestStoreErrors(t *testing.T) {
+	mux := http.NewServeMux()
+	ui.Register(mux, failingStore{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	for _, path := range []string{"/", "/incidents/x", "/incidents/x/postmortem.md"} {
+		t.Run(path, func(t *testing.T) {
+			code, _, body := get(t, srv, path)
+			if code != http.StatusInternalServerError || strings.Contains(body, "store down") {
+				t.Fatalf("got %d %q, want 500 without internal details", code, body)
+			}
+		})
 	}
 }
 
