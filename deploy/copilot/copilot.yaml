@@ -78,7 +78,18 @@ spec:
             # Base of the links posted to Slack; `make copilot-ui` serves the UI there.
             - name: PUBLIC_URL
               value: http://localhost:8080
+            # Empty: pick the provider by which key is set, and its default model.
+            - name: LLM_PROVIDER
+              value: ""
+            - name: LLM_MODEL
+              value: ""
             # Optional secret, created outside git by `make copilot-secret`.
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: incident-copilot-secrets
+                  key: OPENAI_API_KEY
+                  optional: true
             - name: ANTHROPIC_API_KEY
               valueFrom:
                 secretKeyRef:

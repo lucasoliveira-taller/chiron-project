@@ -16,3 +16,10 @@ What: The Copilot image sets `USER 65532:65532` instead of distroless's `nonroot
 ## Slack text: escape only mrkdwn, and apply limits after escaping
 
 What: in Slack payloads, untrusted text goes through `escapeClip` (escape `& < >`, then cut to the limit counted on the escaped result, between runes) only in `mrkdwn` fields/sections and the fallback `text`; the `plain_text` header is truncated but never escaped · Why: an unescaped `<!channel>` in an alert label or LLM output pings the whole channel, `plain_text` would show `&lt;` literally, and truncating before escaping lets `&` grow 5× past Slack's 3000/2000/150-character limits · Where: internal/notifier/slack/slack.go · Learned: count Block Kit limits on the final string, never on the raw input
+## Newer Kubernetes events leave LastTimestamp and Count empty
+
+What: Events written via `events.k8s.io/v1` (newer kubelets/controllers) keep the last occurrence in `Series.LastObservedTime` and the repetitions in `Series.Count`; `EventTime` is the first occurrence · Why: filtering a window on `EventTime` drops an event that started earlier and is still repeating, and reports "seen 1 times" · Where: internal/collector/k8s (`eventTime`) · Learned: read `LastTimestamp`, then `Series.LastObservedTime`, then `EventTime`
+
+## A clean auto-merge of internal/app can still not compile
+
+What: after merging main, run `go vet ./... && go test ./...` even when git reports no conflict in `internal/app/app.go` · Why: parallel work orders all edit the single assembly point; git once merged it "cleanly" into a duplicated `ui` import and a `newSummarizer(cfg)` call whose signature had become `(cfg, log)`, so main itself did not build · Where: internal/app/app.go, internal/app/app_test.go (each component needs an app-level test, e.g. UI routes in TestHTTPErrors) · Learned: a merge is resolved when the build and tests pass, not when the markers are gone
