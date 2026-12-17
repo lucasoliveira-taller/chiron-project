@@ -4,19 +4,19 @@
 package app
 
 import (
-	"incidentcopilot/internal/collector/prometheus"
-	"incidentcopilot/internal/summarizer/llm"
-	"incidentcopilot/internal/ui"
 	"log/slog"
 	"net/http"
 
 	"incidentcopilot/internal/collector/k8s"
 	"incidentcopilot/internal/collector/loki"
+	"incidentcopilot/internal/collector/prometheus"
 	"incidentcopilot/internal/core"
 	"incidentcopilot/internal/notifier/lognotifier"
 	"incidentcopilot/internal/server"
 	"incidentcopilot/internal/store/memory"
 	"incidentcopilot/internal/summarizer/deterministic"
+	"incidentcopilot/internal/summarizer/llm"
+	"incidentcopilot/internal/ui"
 )
 
 // App is an assembled Copilot.
