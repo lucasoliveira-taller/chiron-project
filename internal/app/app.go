@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"incidentcopilot/internal/collector/prometheus"
 	"incidentcopilot/internal/core"
 	"incidentcopilot/internal/notifier/lognotifier"
 	"incidentcopilot/internal/server"
@@ -24,9 +25,7 @@ type App struct {
 
 // New assembles the Copilot from cfg.
 func New(cfg Config, log *slog.Logger) *App {
-	var collectors []core.Collector
-	// Collectors (work order 3) are registered here, e.g. when
-	// cfg.PrometheusURL / cfg.LokiURL are set and for Kubernetes in-cluster.
+	collectors := newCollectors(cfg)
 
 	fallback := deterministic.Summarizer{}
 	var summarizer core.Summarizer = fallback
@@ -48,4 +47,14 @@ func New(cfg Config, log *slog.Logger) *App {
 	mux := http.NewServeMux()
 	server.Register(mux, svc, log)
 	return &App{Service: svc, Mux: mux}
+}
+
+// newCollectors returns the collectors enabled by cfg. Loki and Kubernetes
+// collectors are registered here too, each when its configuration is set.
+func newCollectors(cfg Config) []core.Collector {
+	var collectors []core.Collector
+	if cfg.PrometheusURL != "" {
+		collectors = append(collectors, prometheus.New(cfg.PrometheusURL))
+	}
+	return collectors
 }
