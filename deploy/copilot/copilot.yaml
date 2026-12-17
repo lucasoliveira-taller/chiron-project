@@ -75,7 +75,18 @@ spec:
               value: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
             - name: LOKI_URL
               value: http://loki.logging.svc:3100
+            # Empty: pick the provider by which key is set, and its default model.
+            - name: LLM_PROVIDER
+              value: ""
+            - name: LLM_MODEL
+              value: ""
             # Optional secret, created outside git by `make copilot-secret`.
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: incident-copilot-secrets
+                  key: OPENAI_API_KEY
+                  optional: true
             - name: ANTHROPIC_API_KEY
               valueFrom:
                 secretKeyRef:

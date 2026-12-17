@@ -12,6 +12,7 @@ import (
 	"incidentcopilot/internal/server"
 	"incidentcopilot/internal/store/memory"
 	"incidentcopilot/internal/summarizer/deterministic"
+	"incidentcopilot/internal/summarizer/llm"
 )
 
 // App is an assembled Copilot.
@@ -29,9 +30,7 @@ func New(cfg Config, log *slog.Logger) *App {
 	// cfg.PrometheusURL / cfg.LokiURL are set and for Kubernetes in-cluster.
 
 	fallback := deterministic.Summarizer{}
-	var summarizer core.Summarizer = fallback
-	// The LLM summarizer (work order 4) replaces summarizer here when
-	// cfg.AnthropicAPIKey is set.
+	summarizer := newSummarizer(cfg, log)
 
 	notifiers := []core.Notifier{lognotifier.Notifier{Logger: log}}
 	// The Slack notifier (work order 5) is appended here when
@@ -48,4 +47,43 @@ func New(cfg Config, log *slog.Logger) *App {
 	mux := http.NewServeMux()
 	server.Register(mux, svc, log)
 	return &App{Service: svc, Mux: mux}
+}
+
+// newSummarizer returns the LLM summarizer of the chosen provider, or the
+// deterministic one, which makes no API call.
+func newSummarizer(cfg Config, log *slog.Logger) core.Summarizer {
+	switch chooseProvider(cfg, log) {
+	case "openai":
+		return llm.NewOpenAI(cfg.OpenAIAPIKey, cfg.LLMModel, cfg.ReportLanguage, log)
+	case "anthropic":
+		return llm.NewAnthropic(cfg.AnthropicAPIKey, cfg.LLMModel, cfg.ReportLanguage, log)
+	}
+	return deterministic.Summarizer{}
+}
+
+// chooseProvider returns the LLM provider to use, or "" for the deterministic
+// summarizer. LLM_PROVIDER wins; without it OpenAI is preferred to Anthropic,
+// by which key is set. A provider named without its key, or an unknown one,
+// selects the deterministic summarizer with a warning.
+func chooseProvider(cfg Config, log *slog.Logger) string {
+	keys := map[string]string{"openai": cfg.OpenAIAPIKey, "anthropic": cfg.AnthropicAPIKey}
+	switch {
+	case cfg.LLMProvider == "" && cfg.OpenAIAPIKey != "":
+		return "openai"
+	case cfg.LLMProvider == "" && cfg.AnthropicAPIKey != "":
+		return "anthropic"
+	case cfg.LLMProvider == "":
+		log.Info("no LLM API key set: using the deterministic summarizer")
+		return ""
+	}
+	key, known := keys[cfg.LLMProvider]
+	if !known {
+		log.Warn("unknown LLM_PROVIDER: using the deterministic summarizer", "llmProvider", cfg.LLMProvider)
+		return ""
+	}
+	if key == "" {
+		log.Warn("LLM_PROVIDER is set but its API key is missing: using the deterministic summarizer", "llmProvider", cfg.LLMProvider)
+		return ""
+	}
+	return cfg.LLMProvider
 }
