@@ -36,6 +36,7 @@ All environment variables are optional.
 | `LISTEN_ADDR` | `:8080` | HTTP listen address |
 | `PROMETHEUS_URL` | — | Prometheus collector (in cluster: `http://kube-prometheus-stack-prometheus.monitoring.svc:9090`) |
 | `LOKI_URL` | — | Loki collector (in cluster: `http://loki.logging.svc:3100`) |
+| `KUBECONFIG` | — | Kubernetes collector outside a cluster. In a pod the in-cluster ServiceAccount is used instead. |
 | `ANTHROPIC_API_KEY` | — | Claude summarizer. Without it the deterministic summarizer is used. Secret. |
 | `LLM_MODEL` | — | Model id for the Claude summarizer |
 | `REPORT_LANGUAGE` | — | Language of the LLM-generated reports |
@@ -44,6 +45,27 @@ All environment variables are optional.
 
 Secrets are never logged nor returned by the API. With nothing set, the
 Copilot runs with the deterministic summarizer and the log notifier.
+
+### Kubernetes collector
+
+Registered when the Copilot runs in a cluster or `KUBECONFIG` loads; otherwise
+it logs `kubernetes collector disabled` and the service starts without it. For
+each `namespace` label of the alerts it reports:
+
+- Warning events whose last occurrence is in the window (at most 20, newest first);
+- the state of the pods named by the `pod` label, or whose `app` label equals
+  the `service` label: restarts, waiting reason, current and previous
+  termination (reason, exit code, time), for init and regular containers;
+- Deployment rollouts: a ReplicaSet owned by a Deployment and created in the window.
+
+Summaries use UTC times and are capped at 4 KB. A denied or failed API call is
+recorded as a pipeline error and the other collectors are unaffected.
+
+Limitation: a rollout is only seen when it creates a new ReplicaSet. A rollback
+(or re-applying an earlier pod template) reuses an existing ReplicaSet and only
+bumps its revision annotation; the API keeps no time for that change, so it is
+not reported, and the current revision is not taken as proof of a change in
+the window.
 
 ## Code layout
 
@@ -56,6 +78,7 @@ Copilot runs with the deterministic summarizer and the log notifier.
   where collectors, the summarizer and notifiers are registered and extra
   HTTP routes are added to `App.Mux`.
 - `internal/server`: HTTP handlers.
+- Collectors: `internal/collector/loki`, `internal/collector/k8s`.
 - Reference implementations: `internal/store/memory`,
   `internal/summarizer/deterministic`, `internal/notifier/lognotifier`.
 - `testdata/alertmanager`: example firing/resolved payloads.

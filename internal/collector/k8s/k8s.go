@@ -184,18 +184,11 @@ func (c Collector) pods(ctx context.Context, ns string, t *target) ([]core.Evide
 		if p.Status.StartTime != nil {
 			ts = p.Status.StartTime.Time
 		}
+		for _, cs := range p.Status.InitContainerStatuses {
+			ts = writeContainer(&b, "Init container", cs, ts)
+		}
 		for _, cs := range p.Status.ContainerStatuses {
-			fmt.Fprintf(&b, "\nContainer %s: %d restarts", cs.Name, cs.RestartCount)
-			if w := cs.State.Waiting; w != nil {
-				fmt.Fprintf(&b, ", waiting (%s)", w.Reason)
-			}
-			if lt := cs.LastTerminationState.Terminated; lt != nil {
-				fmt.Fprintf(&b, ", last terminated at %s reason %s exit code %d", utc(lt.FinishedAt.Time), lt.Reason, lt.ExitCode)
-				if lt.FinishedAt.After(ts) {
-					ts = lt.FinishedAt.Time
-				}
-			}
-			b.WriteString(".")
+			ts = writeContainer(&b, "Container", cs, ts)
 		}
 		evidence = append(evidence, core.Evidence{
 			Source:    core.SourceKubernetes,
@@ -206,6 +199,29 @@ func (c Collector) pods(ctx context.Context, ns string, t *target) ([]core.Evide
 		})
 	}
 	return evidence, nil
+}
+
+// writeContainer renders one container status: the current state, then the
+// previous termination. It returns ts moved to the latest termination seen.
+func writeContainer(b *strings.Builder, label string, cs corev1.ContainerStatus, ts time.Time) time.Time {
+	fmt.Fprintf(b, "\n%s %s: %d restarts", label, cs.Name, cs.RestartCount)
+	if w := cs.State.Waiting; w != nil {
+		fmt.Fprintf(b, ", waiting (%s)", w.Reason)
+	}
+	for _, term := range []struct {
+		what string
+		t    *corev1.ContainerStateTerminated
+	}{{"terminated", cs.State.Terminated}, {"previously terminated", cs.LastTerminationState.Terminated}} {
+		if term.t == nil {
+			continue
+		}
+		fmt.Fprintf(b, ", %s at %s reason %s exit code %d", term.what, utc(term.t.FinishedAt.Time), term.t.Reason, term.t.ExitCode)
+		if term.t.FinishedAt.After(ts) {
+			ts = term.t.FinishedAt.Time
+		}
+	}
+	b.WriteString(".")
+	return ts
 }
 
 // rollouts reports the ReplicaSets created by a Deployment in the window: each
