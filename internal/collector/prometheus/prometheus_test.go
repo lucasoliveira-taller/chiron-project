@@ -312,6 +312,36 @@ func TestCollectLongInputWithoutExpressionRespectsLimit(t *testing.T) {
 	}
 }
 
+func TestCollectWithoutExpressionOmitsGeneratorURL(t *testing.T) {
+	secrets := []string{"alice", "s3cr3t", "tok-123", "frag-456", "prometheus.internal"}
+	inc := incident("http://alice:s3cr3t@prometheus.internal:9090/graph?g0.tab=1&token=tok-123#frag-456")
+	inc.Alerts[0].Labels["alertname"] = "HighErrorRate"
+
+	ev, err := New("http://unused").Collect(context.Background(), inc, from, to)
+	if err != nil {
+		t.Fatalf("Collect: %v", err)
+	}
+	if len(ev) != 1 || ev[0].Kind != "metric_unavailable" {
+		t.Fatalf("got %+v, want one metric_unavailable evidence", ev)
+	}
+	b, err := json.Marshal(ev[0])
+	if err != nil {
+		t.Fatalf("marshal evidence: %v", err)
+	}
+	for _, s := range secrets {
+		if strings.Contains(string(b), s) {
+			t.Errorf("evidence contains %q: %s", s, b)
+		}
+	}
+	s := ev[0].Summary
+	if !strings.Contains(s, "HighErrorRate") || !strings.Contains(s, "no PromQL expression") {
+		t.Errorf("summary does not explain the missing expression: %q", s)
+	}
+	if len(s) > MaxSummaryBytes || !utf8.ValidString(s) {
+		t.Errorf("summary is %d bytes (max %d), valid UTF-8 = %v", len(s), MaxSummaryBytes, utf8.ValidString(s))
+	}
+}
+
 func TestCollectEmptyAndNonFiniteSeries(t *testing.T) {
 	tests := []struct {
 		name          string

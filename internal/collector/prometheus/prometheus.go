@@ -71,8 +71,8 @@ func (c *Collector) Collect(ctx context.Context, inc core.Incident, from, to tim
 				Kind:      "metric_unavailable",
 				Title:     fmt.Sprintf("%s: no PromQL expression", name),
 				Timestamp: a.StartsAt.UTC(),
-				Summary: truncate(fmt.Sprintf("Alert %s has no PromQL expression in its generatorURL (%q), so its metric was not queried.",
-					name, a.GeneratorURL)),
+				// The URL is left out: it can carry credentials or tokens.
+				Summary: truncate(fmt.Sprintf("Alert %s has no PromQL expression in its generatorURL (g0.expr is missing or empty), so its metric was not queried.", name)),
 			})
 			continue
 		}
