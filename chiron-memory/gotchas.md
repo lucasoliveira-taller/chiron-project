@@ -16,6 +16,14 @@ What: The Copilot image sets `USER 65532:65532` instead of distroless's `nonroot
 ## Slack text: escape only mrkdwn, and apply limits after escaping
 
 What: in Slack payloads, untrusted text goes through `escapeClip` (escape `& < >`, then cut to the limit counted on the escaped result, between runes) only in `mrkdwn` fields/sections and the fallback `text`; the `plain_text` header is truncated but never escaped · Why: an unescaped `<!channel>` in an alert label or LLM output pings the whole channel, `plain_text` would show `&lt;` literally, and truncating before escaping lets `&` grow 5× past Slack's 3000/2000/150-character limits · Where: internal/notifier/slack/slack.go · Learned: count Block Kit limits on the final string, never on the raw input
+## Decoding LLM JSON into Go structs is not validation
+
+What: model output is checked by walking the decoded `any` against the same schema sent to the API (`validate` in internal/summarizer/llm) before the struct decode · Why: encoding/json accepts `null` for strings/slices, `[null]` elements and case-insensitive keys, so a struct-only decode let invalid answers through · Where: internal/summarizer/llm/llm.go · Learned: validate types, nulls and blanks on the generic value; and count prompt budgets on the serialized JSON, since escaping grows `<`, `>`, `&` and control characters to 6 bytes
+
+## openai-go refuses plain-HTTP base URLs when an API key is set
+
+What: OpenAI fakes use `httptest.NewTLSServer` with `option.WithHTTPClient(srv.Client())` · Why: the SDK errors "authenticated requests require HTTPS" against an `http://` httptest server · Where: internal/summarizer/llm/llm_test.go · Learned: fake the OpenAI API over TLS; openai-go/v4 also requires go 1.26 in go.mod
+
 ## Newer Kubernetes events leave LastTimestamp and Count empty
 
 What: Events written via `events.k8s.io/v1` (newer kubelets/controllers) keep the last occurrence in `Series.LastObservedTime` and the repetitions in `Series.Count`; `EventTime` is the first occurrence · Why: filtering a window on `EventTime` drops an event that started earlier and is still repeating, and reports "seen 1 times" · Where: internal/collector/k8s (`eventTime`) · Learned: read `LastTimestamp`, then `Series.LastObservedTime`, then `EventTime`

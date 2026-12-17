@@ -10,8 +10,8 @@ test:
 copilot-image:
 	docker build -t $(COPILOT_IMAGE) .
 
-# Creates/updates the optional Secret from OPENAI_API_KEY, ANTHROPIC_API_KEY and
-# SLACK_WEBHOOK_URL in your environment; does nothing when none is set.
+# Creates/updates the optional Secret from OPENAI_API_KEY, ANTHROPIC_API_KEY
+# and SLACK_WEBHOOK_URL in your environment; does nothing when none is set.
 copilot-secret:
 	@kubectl get namespace copilot >/dev/null 2>&1 || kubectl create namespace copilot
 	@set --; \
