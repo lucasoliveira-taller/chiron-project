@@ -1,0 +1,25 @@
+{{define "list.html"}}{{template "head" (page "Incidents" true)}}
+<h1>Incidents</h1>
+<section>
+{{if .Incidents}}
+<table>
+<thead><tr><th>Status</th><th>Alert</th><th>Namespace</th><th>Severity</th><th>Started</th><th>Duration</th></tr></thead>
+<tbody>
+{{range .Incidents}}<tr>
+<td><span class="badge {{.Status}}">{{.Status}}</span></td>
+<td><a href="/incidents/{{.ID}}">{{or (label . "alertname") .GroupKey}}</a></td>
+<td>{{label . "namespace"}}</td>
+<td>{{label . "severity"}}</td>
+<td>{{time .StartedAt}}</td>
+<td>{{duration .}}</td>
+</tr>
+{{end}}</tbody>
+</table>
+{{if or .Prev .Next}}<p>{{if .Prev}}<a href="/?page={{.Prev}}">← Newer</a> {{end}}<span class="muted">page {{.Page}}</span>{{if .Next}} <a href="/?page={{.Next}}">Older →</a>{{end}}</p>{{end}}
+{{else if gt .Page 1}}
+<p class="muted">No incidents on this page. <a href="/">Back to the first page</a>.</p>
+{{else}}
+<p class="muted">No incidents yet. They appear here when Alertmanager sends its first alert; this page refreshes every 10 seconds.</p>
+{{end}}
+</section>
+{{template "foot"}}{{end}}
