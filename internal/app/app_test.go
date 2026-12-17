@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -20,6 +22,8 @@ import (
 
 func newApp(t *testing.T) (*app.App, *httptest.Server) {
 	t.Helper()
+	// Keep the Kubernetes collector off even when the tests run in a pod.
+	t.Setenv("KUBERNETES_SERVICE_HOST", "")
 	// Zero Config: no optional variable set.
 	a := app.New(app.Config{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	srv := httptest.NewServer(a.Mux)
@@ -176,6 +180,7 @@ func TestLokiCollectorRegisteredOnlyWithLokiURL(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("KUBERNETES_SERVICE_HOST", "") // keep the Kubernetes collector off
 			hits.Store(0)
 			a := app.New(app.Config{LokiURL: tt.lokiURL}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 			srv := httptest.NewServer(a.Mux)
@@ -190,6 +195,78 @@ func TestLokiCollectorRegisteredOnlyWithLokiURL(t *testing.T) {
 			got := slices.ContainsFunc(list[0].Evidence, func(e core.Evidence) bool { return e.Source == core.SourceLoki })
 			if got != tt.wantLoki || (hits.Load() > 0) != tt.wantLoki {
 				t.Fatalf("loki evidence = %v, loki hits = %d, want %v", got, hits.Load(), tt.wantLoki)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := a.Service.Shutdown(ctx); err != nil {
+				t.Errorf("shutdown: %v", err)
+			}
+		})
+	}
+}
+
+// TestKubernetesCollectorRegistration checks that the Kubernetes collector is
+// registered only with cluster access. The fake API server denies every call,
+// so a registered collector shows up as a recorded "kubernetes" error while
+// the analysis still completes.
+func TestKubernetesCollectorRegistration(t *testing.T) {
+	var hits atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403,"message":"events is forbidden: User \"test\" cannot list resource \"events\""}`))
+	}))
+	defer api.Close()
+
+	dir := t.TempDir()
+	valid := filepath.Join(dir, "valid")
+	invalid := filepath.Join(dir, "invalid")
+	kubeconfig := "apiVersion: v1\nkind: Config\nclusters:\n- name: t\n  cluster:\n    server: " + api.URL +
+		"\ncontexts:\n- name: t\n  context:\n    cluster: t\n    user: t\ncurrent-context: t\nusers:\n- name: t\n  user: {}\n"
+	if err := os.WriteFile(valid, []byte(kubeconfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(invalid, []byte("not: [valid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name         string
+		kubeconfig   string
+		wantRegister bool
+	}{
+		{"outside the cluster without KUBECONFIG", "", false},
+		{"invalid KUBECONFIG", invalid, false},
+		{"valid KUBECONFIG", valid, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("KUBERNETES_SERVICE_HOST", "")
+			hits.Store(0)
+			var logs bytes.Buffer
+			a := app.New(app.Config{Kubeconfig: tt.kubeconfig}, slog.New(slog.NewJSONHandler(&logs, nil)))
+			srv := httptest.NewServer(a.Mux)
+			defer srv.Close()
+			post(t, srv, fixture(t, "firing.json"))
+			wait(t, a)
+			var list []core.Incident
+			getJSON(t, srv, "/api/incidents", &list)
+			if len(list) != 1 {
+				t.Fatalf("incidents = %+v", list)
+			}
+			inc := list[0]
+			gotErr := slices.ContainsFunc(inc.Errors, func(e core.PipelineError) bool {
+				return e.Component == "kubernetes" && strings.Contains(e.Message, "forbidden")
+			})
+			if gotErr != tt.wantRegister || (hits.Load() > 0) != tt.wantRegister {
+				t.Fatalf("kubernetes error recorded = %v, API hits = %d, want registered %v; errors %+v", gotErr, hits.Load(), tt.wantRegister, inc.Errors)
+			}
+			if disabled := strings.Contains(logs.String(), "kubernetes collector disabled"); disabled == tt.wantRegister {
+				t.Errorf("disabled log = %v, want %v", disabled, !tt.wantRegister)
+			}
+			if _, ok := inc.LatestAnalysis(); !ok {
+				t.Errorf("no analysis: the pipeline must complete despite the collector error")
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
