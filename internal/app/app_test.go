@@ -19,6 +19,8 @@ import (
 
 func newApp(t *testing.T) (*app.App, *httptest.Server) {
 	t.Helper()
+	// Keep the Kubernetes collector off even when the tests run in a pod.
+	t.Setenv("KUBERNETES_SERVICE_HOST", "")
 	// Zero Config: no optional variable set.
 	a := app.New(app.Config{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	srv := httptest.NewServer(a.Mux)

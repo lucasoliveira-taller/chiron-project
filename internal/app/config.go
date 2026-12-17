@@ -13,6 +13,7 @@ type Config struct {
 	ReportLanguage  string // REPORT_LANGUAGE
 	SlackWebhookURL string // SLACK_WEBHOOK_URL (secret: never log it)
 	PublicURL       string // PUBLIC_URL, base URL used in links to the UI
+	Kubeconfig      string // KUBECONFIG, used only outside a cluster
 }
 
 // ConfigFromEnv reads Config from the environment.
@@ -26,6 +27,7 @@ func ConfigFromEnv() Config {
 		ReportLanguage:  os.Getenv("REPORT_LANGUAGE"),
 		SlackWebhookURL: os.Getenv("SLACK_WEBHOOK_URL"),
 		PublicURL:       os.Getenv("PUBLIC_URL"),
+		Kubeconfig:      os.Getenv("KUBECONFIG"),
 	}
 	if c.ListenAddr == "" {
 		c.ListenAddr = ":8080"
@@ -44,5 +46,6 @@ func (c Config) LogAttrs() []any {
 		"reportLanguage", c.ReportLanguage,
 		"slackWebhookSet", c.SlackWebhookURL != "",
 		"publicURL", c.PublicURL,
+		"kubeconfig", c.Kubeconfig,
 	}
 }
