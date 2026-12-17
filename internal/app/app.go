@@ -7,12 +7,16 @@ import (
 	"log/slog"
 	"net/http"
 
+	"incidentcopilot/internal/collector/k8s"
+	"incidentcopilot/internal/collector/loki"
+	"incidentcopilot/internal/collector/prometheus"
 	"incidentcopilot/internal/core"
 	"incidentcopilot/internal/notifier/lognotifier"
 	"incidentcopilot/internal/server"
 	"incidentcopilot/internal/store/memory"
 	"incidentcopilot/internal/summarizer/deterministic"
 	"incidentcopilot/internal/summarizer/llm"
+	"incidentcopilot/internal/ui"
 )
 
 // App is an assembled Copilot.
@@ -25,9 +29,12 @@ type App struct {
 
 // New assembles the Copilot from cfg.
 func New(cfg Config, log *slog.Logger) *App {
-	var collectors []core.Collector
-	// Collectors (work order 3) are registered here, e.g. when
-	// cfg.PrometheusURL / cfg.LokiURL are set and for Kubernetes in-cluster.
+	collectors := newCollectors(cfg)
+	if client, err := k8s.NewClient(cfg.Kubeconfig); err != nil {
+		log.Warn("kubernetes collector disabled", "error", err)
+	} else {
+		collectors = append(collectors, k8s.Collector{Client: client})
+	}
 
 	fallback := deterministic.Summarizer{}
 	summarizer := newSummarizer(cfg, log)
@@ -46,6 +53,7 @@ func New(cfg Config, log *slog.Logger) *App {
 	})
 	mux := http.NewServeMux()
 	server.Register(mux, svc, log)
+	ui.Register(mux, svc.Store(), log)
 	return &App{Service: svc, Mux: mux}
 }
 
@@ -86,4 +94,17 @@ func chooseProvider(cfg Config, log *slog.Logger) string {
 		return ""
 	}
 	return cfg.LLMProvider
+}
+
+// newCollectors returns the collectors enabled by cfg, each registered only
+// when its configuration is set (the Kubernetes collector goes here too).
+func newCollectors(cfg Config) []core.Collector {
+	var collectors []core.Collector
+	if cfg.LokiURL != "" {
+		collectors = append(collectors, loki.Collector{URL: cfg.LokiURL})
+	}
+	if cfg.PrometheusURL != "" {
+		collectors = append(collectors, prometheus.New(cfg.PrometheusURL))
+	}
+	return collectors
 }
