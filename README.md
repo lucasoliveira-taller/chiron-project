@@ -37,14 +37,49 @@ All environment variables are optional.
 | `PROMETHEUS_URL` | — | Prometheus collector (in cluster: `http://kube-prometheus-stack-prometheus.monitoring.svc:9090`) |
 | `LOKI_URL` | — | Loki collector (in cluster: `http://loki.logging.svc:3100`) |
 | `KUBECONFIG` | — | Kubernetes collector outside a cluster. In a pod the in-cluster ServiceAccount is used instead. |
-| `ANTHROPIC_API_KEY` | — | Claude summarizer. Without it the deterministic summarizer is used. Secret. |
-| `LLM_MODEL` | — | Model id for the Claude summarizer |
-| `REPORT_LANGUAGE` | — | Language of the LLM-generated reports |
+| `LLM_PROVIDER` | — | `openai` or `anthropic`. Unset: OpenAI if `OPENAI_API_KEY` is set, else Claude if `ANTHROPIC_API_KEY` is set, else the deterministic summarizer. Set without its key (or to another value): deterministic summarizer and a warning in the log. |
+| `OPENAI_API_KEY` | — | Key of the OpenAI summarizer. Secret. |
+| `ANTHROPIC_API_KEY` | — | Key of the Claude summarizer. Secret. |
+| `LLM_MODEL` | `gpt-5.4-mini` (OpenAI), `claude-sonnet-5-5` (Claude) | Model id for the chosen provider |
+| `REPORT_LANGUAGE` | `English` | Language of the LLM-generated reports (any language name, e.g. `Portuguese`) |
 | `SLACK_WEBHOOK_URL` | — | Slack notifier. Secret. |
 | `PUBLIC_URL` | — | Base URL used in links to the Copilot UI |
 
 Secrets are never logged nor returned by the API. With nothing set, the
 Copilot runs with the deterministic summarizer and the log notifier.
+
+### LLM analysis
+
+The LLM summarizer (`internal/summarizer/llm`) uses the official Go SDKs,
+`github.com/openai/openai-go/v4` (Chat Completions with a strict JSON schema)
+and `github.com/anthropics/anthropic-sdk-go` (Messages with a JSON schema output
+format). The prompt, validation and truncation are shared; only the API call
+differs. The OpenAI default, `gpt-5.4-mini`, is a current low-cost model with
+structured outputs; `claude-sonnet-5-5` balances cost and quality on Claude.
+
+- **Triage** (incident opens): what is happening, observed impact, probable
+  cause with a confidence level (low/medium/high) and 3–5 next steps with
+  kubectl, PromQL or LogQL commands.
+- **Postmortem** (incident resolves): Markdown with Summary, Impact, Timeline,
+  Probable root cause, Detection, Mitigation, Action items and Evidence
+  consulted, with headings in `REPORT_LANGUAGE`.
+- The model sees only the alerts and the evidence summaries (never
+  `Evidence.Data`), delimited as JSON inside `<alerts>`/`<evidence>` tags and
+  capped after JSON escaping: the `<evidence>` array at 24 KB (4 KB per
+  summary, 1 KB per title) and the `<alerts>` array at 12 KB (20 alerts, 1 KB
+  per label or annotation value). Items that do not fit are left out and
+  counted in the prompt. Timeline events are kept only when their source and
+  exact timestamp match an alert or an evidence item inside the incident
+  window; other events are discarded.
+- The answer must be one JSON object matching the schema, with nothing after
+  it: every field present, of the right type, no extra fields, no `null` and
+  no blank strings (except in timeline events, which are then discarded), and
+  3–5 next steps (more are cut to 5). An invalid answer is
+  retried once; a second invalid answer, an HTTP error or the 60 s timeout per
+  call makes the Copilot use the deterministic summarizer (`"llm": false`) and
+  records the error on the incident. Output is capped at 4096 tokens.
+- Each call logs provider, model, input/output tokens and latency; never the
+  key, the request headers, the prompt or the model's answer.
 
 ### Kubernetes collector
 
@@ -78,10 +113,15 @@ the window.
   where collectors, the summarizer and notifiers are registered and extra
   HTTP routes are added to `App.Mux`.
 - `internal/server`: HTTP handlers.
-- Collectors: `internal/collector/loki`, `internal/collector/k8s`.
+- Collectors: `internal/collector/prometheus`, `internal/collector/loki`,
+  `internal/collector/k8s`.
 - Reference implementations: `internal/store/memory`,
   `internal/summarizer/deterministic`, `internal/notifier/lognotifier`.
+- `internal/summarizer/llm`: the OpenAI/Claude summarizer.
 - `testdata/alertmanager`: example firing/resolved payloads.
+
+The module needs Go 1.26 or newer (required by `openai-go/v4`); the image
+builds with `golang:1.27`.
 
 ## Running
 
@@ -91,8 +131,11 @@ make copilot-deploy   # build image, kind load, apply deploy/copilot (KIND_CLUST
 ```
 
 `make copilot-deploy` also creates the optional Secret
-`copilot/incident-copilot-secrets` from `ANTHROPIC_API_KEY` and
-`SLACK_WEBHOOK_URL` when they are set in your environment.
+`copilot/incident-copilot-secrets` from `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`
+and `SLACK_WEBHOOK_URL` when they are set in your environment. The Secret is
+replaced each time, so it holds only the variables set in that shell. To pick
+the provider or model in the cluster, set `LLM_PROVIDER`/`LLM_MODEL` in
+`deploy/copilot/copilot.yaml`; `LLM_MODEL` applies to the selected provider.
 
 Try it locally:
 
