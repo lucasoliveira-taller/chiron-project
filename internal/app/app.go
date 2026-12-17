@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"incidentcopilot/internal/collector/loki"
 	"incidentcopilot/internal/collector/prometheus"
 	"incidentcopilot/internal/core"
 	"incidentcopilot/internal/notifier/lognotifier"
@@ -49,10 +50,13 @@ func New(cfg Config, log *slog.Logger) *App {
 	return &App{Service: svc, Mux: mux}
 }
 
-// newCollectors returns the collectors enabled by cfg. Loki and Kubernetes
-// collectors are registered here too, each when its configuration is set.
+// newCollectors returns the collectors enabled by cfg, each registered only
+// when its configuration is set (the Kubernetes collector goes here too).
 func newCollectors(cfg Config) []core.Collector {
 	var collectors []core.Collector
+	if cfg.LokiURL != "" {
+		collectors = append(collectors, loki.Collector{URL: cfg.LokiURL})
+	}
 	if cfg.PrometheusURL != "" {
 		collectors = append(collectors, prometheus.New(cfg.PrometheusURL))
 	}

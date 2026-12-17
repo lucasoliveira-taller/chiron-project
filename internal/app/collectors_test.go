@@ -13,6 +13,7 @@ func TestNewCollectors(t *testing.T) {
 	}{
 		{"no PROMETHEUS_URL", Config{}, nil},
 		{"PROMETHEUS_URL set", Config{PrometheusURL: "http://prometheus:9090"}, []string{"prometheus"}},
+		{"both URLs set", Config{LokiURL: "http://loki:3100", PrometheusURL: "http://prometheus:9090"}, []string{"loki", "prometheus"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
