@@ -12,3 +12,7 @@ What: without `grafana.adminPassword`, the Grafana subchart (kube-prometheus-sta
 ## Distroless image needs a numeric USER for runAsNonRoot
 
 What: The Copilot image sets `USER 65532:65532` instead of distroless's `nonroot` · Why: with `runAsNonRoot: true` the kubelet cannot verify a named user and the pod fails with CreateContainerConfigError · Where: Dockerfile, deploy/copilot/copilot.yaml · Learned: any image run with runAsNonRoot must declare a numeric uid
+
+## generatorURL g0.expr includes the alert threshold
+
+What: the Prometheus collector replays the alert's `g0.expr` exactly as is (only the ends trimmed), and rule expressions end in a comparison (`> 0.1`, `... > 0 or ... > 0`), so query_range returns only the points where the condition held; "start"/"started rising" are then the first point over the threshold, and an empty result can mean the condition never held · Why: stripping the threshold needs a real PromQL parser (a regex/scanner rewrite was rejected in review for silently changing composite expressions), and collapsing whitespace altered label values/regexes · Where: internal/collector/prometheus/prometheus.go, deploy/monitoring/alerts.yaml · Learned: to show the baseline, query the metric without the comparison (e.g. a dedicated annotation or a parser-based rewrite agreed first); never normalise whitespace inside a PromQL expression
