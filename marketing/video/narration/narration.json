@@ -1,0 +1,14 @@
+{
+    "instructions":  "Product demo narrator. Calm, confident and warm, at an unhurried pace.",
+    "voice":  "ash",
+    "model":  "gpt-4o-mini-tts",
+    "lines":  [
+                  "Everything was fine. Until it wasn\u0027t.",
+                  "One incident. A dozen tabs. Six alerts. Where do you even start?",
+                  "Incident Copilot pulls metrics, logs and pod events into one investigation.",
+                  "This is the real demo: AI-assisted triage, with a probable cause flagged as a hypothesis to check.",
+                  "You make the call, and you run the fix.",
+                  "When it\u0027s over, a postmortem draft for the team to review.",
+                  "Incident Copilot. Less digging, more context. Built with Chiron."
+              ]
+}
