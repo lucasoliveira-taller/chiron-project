@@ -1,0 +1,656 @@
+<!doctype html>
+<!-- Editable source of marketing/video/incident-copilot.mp4 and of
+     marketing/images/incident-copilot-video-cover.png (?cover).
+     Every frame is a pure function of t: render.py calls seek(t) and takes a
+     screenshot. Open it over HTTP (python -m http.server at the repo root) and
+     scrub with ?t=12.5 to preview a moment. The script is in SCRIPT.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Incident Copilot: video scene</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121a23; --panel-2: #18222d; --line: #263444;
+    --text: #e6edf3; --muted: #a3b3c2; --accent: #ffb02e; --firing: #ff6b5e; --ok: #3ddc97;
+    --prometheus: #ff9150; --loki: #f5d04c; --kubernetes: #6cb2ff;
+    --mono: Consolas, ui-monospace, Menlo, "Liberation Mono", monospace;
+    --sans: "Segoe UI", system-ui, Roboto, Arial, sans-serif;
+  }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; color: var(--text); font-family: var(--sans);
+    background:
+      linear-gradient(transparent 0 calc(100% - 1px), #141d27 0) 0 0 / 100% 40px,
+      linear-gradient(90deg, transparent 0 calc(100% - 1px), #141d27 0) 0 0 / 40px 100%,
+      radial-gradient(ellipse at 85% 0%, rgba(255, 176, 46, .14), transparent 60%), var(--bg); }
+  #glow { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 110%, rgba(255, 107, 94, .45), transparent 65%); opacity: 0; }
+  svg#world { position: absolute; inset: 0; }
+  .layer { position: absolute; inset: 0; }
+  .hidden { display: none !important; }
+
+  /* alerts */
+  .alert { position: absolute; left: 1380px; width: 470px; height: 86px; box-sizing: border-box; padding: 14px 18px 0 22px;
+    background: var(--panel-2); border: 1px solid var(--line); border-left: 6px solid var(--firing); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+  .alert b { display: block; font: 700 22px/1.2 var(--mono); color: var(--firing); white-space: nowrap; }
+  .alert span { display: block; font-size: 21px; color: var(--muted); margin-top: 6px; white-space: nowrap; }
+  .alert.ok { border-left-color: var(--ok); }
+  .alert.ok b { color: var(--ok); }
+  #count { position: absolute; left: 1380px; top: 36px; font: 700 22px var(--mono); color: var(--firing); letter-spacing: .06em; }
+
+  /* tabs */
+  .tab { position: absolute; width: 470px; height: 280px; background: var(--panel); border: 1px solid #34465a; border-radius: 10px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .55); overflow: hidden; }
+  .tab .bar { height: 40px; background: #1d2834; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+    font: 600 19px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; }
+  .tab .bar i { width: 12px; height: 12px; border-radius: 50%; background: #3a4b5e; flex: none; }
+  .tab .body { padding: 14px 16px; font: 17px/1.5 var(--mono); color: var(--muted); white-space: nowrap; }
+  .tab .body .e { color: var(--firing); }
+  .tab svg { display: block; width: 100%; height: 150px; }
+  #tabcount { position: absolute; left: 60px; top: 36px; font: 700 22px var(--mono); color: var(--accent); letter-spacing: .06em; }
+
+  /* the organised panel */
+  #panel { position: absolute; left: 700px; top: 60px; width: 1160px; height: 690px; box-sizing: border-box;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); overflow: hidden; }
+  #panel .head { display: flex; align-items: center; gap: 16px; padding: 22px 28px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .brand { font: 700 30px var(--mono); display: inline-flex; align-items: center; gap: 14px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--firing); box-shadow: 0 0 0 5px rgba(255, 107, 94, .25); flex: none; }
+  .pill { font: 700 18px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 8px 10px; border-radius: 5px; border: 2px solid currentColor; }
+  .pill.firing { color: var(--firing); }
+  #panel .alertname { font: 600 24px var(--mono); color: var(--muted); }
+  .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 24px 28px 0; }
+  .lane h4 { margin: 0 0 14px; font: 700 22px var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+  .card { background: var(--bg); border: 1px solid var(--line); border-top: 4px solid; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; font-size: 22px; line-height: 1.35; }
+  .card small { display: block; font: 17px var(--mono); color: var(--muted); margin-top: 6px; }
+  .card svg { display: block; width: 100%; height: 56px; margin-top: 8px; }
+  .m { color: var(--prometheus); } .m .card, .card.m { border-top-color: var(--prometheus); }
+  .l { color: var(--loki); } .card.l { border-top-color: var(--loki); }
+  .k { color: var(--kubernetes); } .card.k { border-top-color: var(--kubernetes); }
+  .card.m, .card.l, .card.k { color: var(--text); }
+  #hyp { position: absolute; left: 28px; right: 28px; bottom: 26px; padding: 18px 22px; border: 2px solid var(--accent); border-radius: 10px; background: rgba(255, 176, 46, .08); }
+  #hyp b { display: block; font: 700 20px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  #hyp span { font-size: 27px; line-height: 1.35; }
+
+  /* recorded demo window */
+  #demo { position: absolute; left: 180px; top: 22px; width: 1560px; height: 888px; border-radius: 14px; overflow: hidden;
+    border: 1px solid #34465a; box-shadow: 0 30px 70px rgba(0, 0, 0, .6); background: var(--bg); }
+  #demo .bar { height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 18px; background: #1d2834; }
+  #demo .bar i { width: 14px; height: 14px; border-radius: 50%; background: #3a4b5e; }
+  #demo .url { margin-left: 18px; padding: 6px 16px; border-radius: 8px; background: var(--bg); font: 19px var(--mono); color: var(--muted); }
+  #rec { margin-left: auto; display: flex; align-items: center; gap: 10px; font: 700 20px var(--mono); color: var(--text);
+    letter-spacing: .08em; text-transform: uppercase; padding: 6px 14px; border: 2px solid var(--firing); border-radius: 8px; }
+  #rec i { background: var(--firing); }
+  #view { position: relative; width: 1560px; height: 840px; overflow: hidden; }
+  #shot { position: absolute; left: 0; top: 0; width: 1560px; height: 840px; transform-origin: 0 0; }
+  #hl { position: absolute; border: 4px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 9999px rgba(11, 15, 20, .45); }
+  #hl.inside b { left: auto; right: 14px; top: 50%; transform: translateY(-50%); }
+  #hl b { position: absolute; left: -4px; top: calc(100% + 10px); white-space: nowrap; background: var(--accent); color: #17110a;
+    font: 700 28px var(--sans); padding: 8px 16px; border-radius: 8px; }
+
+  /* human step */
+  #term { position: absolute; left: 700px; top: 150px; width: 620px; background: #06090d; border: 1px solid #34465a; border-radius: 12px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .55); overflow: hidden; }
+  #term .bar { height: 40px; background: #1d2834; font: 600 19px var(--mono); color: var(--muted); display: flex; align-items: center; padding: 0 16px; }
+  #term pre { margin: 0; padding: 22px 24px; font: 32px/1.5 var(--mono); color: var(--text); min-height: 100px; }
+  #term .p { color: var(--ok); }
+  #human { position: absolute; left: 700px; top: 86px; font: 700 24px var(--mono); color: var(--ok); text-transform: uppercase; letter-spacing: .08em; }
+
+  /* captions */
+  #capband { position: absolute; left: 0; right: 0; bottom: 0; height: 180px; background: linear-gradient(transparent, rgba(11, 15, 20, .8) 50%); }
+  #caption { position: absolute; left: 80px; right: 80px; bottom: 44px; text-align: center; font: 700 58px/1.2 var(--sans); text-shadow: 0 3px 14px #000; }
+  #caption em { font-style: normal; color: var(--accent); }
+  #caption .r { color: var(--firing); }
+
+  /* closing */
+  #closing { position: absolute; left: 820px; top: 230px; width: 1040px; }
+  #closing .brand { font-size: 104px; gap: 30px; }
+  #closing .brand .dot { width: 44px; height: 44px; box-shadow: 0 0 0 12px rgba(255, 107, 94, .22); }
+  #closing .tag { margin: 26px 0 0 74px; font: 600 60px/1.2 var(--sans); color: var(--accent); }
+  #closing .url { margin: 70px 0 0 74px; font: 700 34px var(--mono); white-space: nowrap; color: var(--text); }
+  #closing .built { margin: 26px 0 0 74px; display: inline-block; font: 600 32px var(--sans); color: var(--muted); border: 2px solid var(--line); border-radius: 10px; padding: 10px 20px; }
+  #closing .built b { color: var(--text); }
+
+  /* cover */
+  #headline { position: absolute; left: 80px; top: 56px; font: 800 78px/1.1 var(--sans); }
+  #headline em { font-style: normal; color: var(--accent); }
+  #coverbrand { position: absolute; right: 80px; top: 78px; }
+  #coverbrand .brand { font-size: 52px; }
+  #coverbrand .brand .dot { width: 24px; height: 24px; }
+  #coverurl { position: absolute; right: 80px; top: 170px; font: 28px var(--mono); color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+
+  <svg id="world" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="flame">
+        <path d="M0,0 C-40,0 -48,-42 -26,-72 C-18,-84 -8,-94 0,-116 C9,-92 22,-82 30,-66 C48,-36 38,0 0,0Z" fill="#ff6b5e"/>
+        <path d="M0,0 C-26,0 -32,-28 -16,-50 C-10,-58 -4,-64 0,-80 C6,-62 14,-56 20,-44 C32,-24 24,0 0,0Z" fill="#ffb02e"/>
+        <path d="M0,0 C-13,0 -16,-14 -8,-26 C-4,-31 -2,-34 0,-42 C3,-33 8,-29 10,-22 C16,-12 12,0 0,0Z" fill="#ffe08a"/>
+      </g>
+    </defs>
+    <g id="rig">
+      <!-- chair -->
+      <rect x="-190" y="-262" width="200" height="300" rx="34" fill="#1b2631"/>
+      <!-- torso (hoodie) -->
+      <path d="M-178,12 C-184,-92 -168,-152 -90,-160 C-12,-152 4,-92 -2,12 Z" fill="#2f6fb5"/>
+      <path d="M-132,-150 Q-90,-118 -48,-150" stroke="#24578f" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <path d="M-96,-128 L-96,-80 M-84,-128 L-84,-86" stroke="#d8e6f3" stroke-width="4" stroke-linecap="round"/>
+      <!-- head -->
+      <g id="head">
+        <rect x="-16" y="30" width="32" height="34" fill="#d9a56f"/>
+        <circle r="60" fill="#f0c08a"/>
+        <path d="M-62,-4 C-66,-62 -22,-82 10,-74 C48,-70 66,-42 62,-6 C48,-30 22,-40 -4,-36 C-26,-34 -46,-26 -62,-4Z" fill="#2b1d16"/>
+        <g id="face">
+          <g id="brows" stroke="#2b1d16" stroke-width="6" stroke-linecap="round">
+            <line id="browL" x1="-32" y1="-16" x2="-10" y2="-18"/>
+            <line id="browR" x1="12" y1="-18" x2="34" y2="-16"/>
+          </g>
+          <g id="eyes" fill="#1a1410">
+            <ellipse id="eyeL" cx="-20" cy="4" rx="6" ry="8"/>
+            <ellipse id="eyeR" cx="22" cy="4" rx="6" ry="8"/>
+          </g>
+          <path id="mouth" d="M-14,30 Q2,42 18,30" stroke="#7a3b22" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <circle cx="-36" cy="22" r="9" fill="#f29f86" opacity=".6"/>
+          <circle cx="40" cy="22" r="9" fill="#f29f86" opacity=".6"/>
+        </g>
+        <!-- headset: on call -->
+        <path d="M-64,2 C-62,-92 62,-92 64,2" stroke="#11161c" stroke-width="10" fill="none"/>
+        <rect x="-76" y="-16" width="20" height="38" rx="9" fill="#11161c"/>
+        <rect x="56" y="-16" width="20" height="38" rx="9" fill="#11161c"/>
+        <path d="M66,18 Q62,52 26,54" stroke="#11161c" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <circle cx="24" cy="54" r="7" fill="#ff6b5e"/>
+        <path id="sweat" d="M74,-46 C66,-30 66,-22 74,-20 C82,-22 82,-30 74,-46Z" fill="#8fd3ff"/>
+      </g>
+      <!-- desk -->
+      <rect x="-330" y="0" width="790" height="24" rx="6" fill="#2b3a4b"/>
+      <rect x="-300" y="24" width="22" height="200" fill="#1f2b38"/>
+      <rect x="410" y="24" width="22" height="200" fill="#1f2b38"/>
+      <rect x="-24" y="-14" width="170" height="14" rx="4" fill="#3a4b5e"/>
+      <!-- arms -->
+      <path id="armL" d="" stroke="#2f6fb5" stroke-width="36" fill="none" stroke-linecap="round"/>
+      <path id="armR" d="" stroke="#3a7cc4" stroke-width="36" fill="none" stroke-linecap="round"/>
+      <circle id="handL" r="17" fill="#f0c08a"/>
+      <circle id="handR" r="17" fill="#f0c08a"/>
+      <!-- mug -->
+      <g transform="translate(-280,-54)">
+        <path d="M44,12 C66,12 66,40 44,40" stroke="#ffb02e" stroke-width="8" fill="none"/>
+        <rect width="48" height="54" rx="7" fill="#ffb02e"/>
+        <path d="M10,22 L38,22" stroke="#17110a" stroke-width="3" opacity=".5"/>
+        <g id="steam" stroke="#a3b3c2" stroke-width="4" fill="none" stroke-linecap="round">
+          <path id="steam1" d=""/><path id="steam2" d=""/>
+        </g>
+      </g>
+      <!-- monitor -->
+      <g transform="translate(150,-244)">
+        <rect x="122" y="184" width="36" height="52" fill="#3a4b5e"/>
+        <rect x="82" y="230" width="116" height="14" rx="4" fill="#3a4b5e"/>
+        <rect width="280" height="190" rx="12" fill="#0f151c" stroke="#3a4b5e" stroke-width="7"/>
+        <g id="scrOk">
+          <polyline points="22,130 60,126 98,132 136,124 174,128 212,122 256,126" stroke="#3ddc97" stroke-width="5" fill="none"/>
+          <text x="22" y="52" font-family="Consolas, monospace" font-size="24" fill="#3ddc97">checkout OK</text>
+        </g>
+        <g id="scrBad">
+          <polyline points="22,140 60,138 98,136 120,60 150,52 190,58 230,48 256,56" stroke="#ff6b5e" stroke-width="5" fill="none"/>
+          <line x1="20" y1="110" x2="260" y2="110" stroke="#ff6b5e" stroke-dasharray="8 7" stroke-width="2"/>
+          <text x="22" y="40" font-family="Consolas, monospace" font-size="24" fill="#ff6b5e">5xx 49.6%</text>
+        </g>
+        <g id="scrTerm">
+          <text x="22" y="52" font-family="Consolas, monospace" font-size="24" fill="#3ddc97">$ _</text>
+        </g>
+        <g id="rigFlameMon"></g>
+      </g>
+      <g id="rigFlames"></g>
+    </g>
+    <g id="floorFlames"></g>
+  </svg>
+
+  <div class="layer" id="tabs"><div id="tabcount"></div></div>
+  <div class="layer" id="alerts"><div id="count"></div></div>
+
+  <div id="panel">
+    <div class="head"><span class="brand"><span class="dot"></span>Incident Copilot</span>
+      <span class="pill firing">firing</span><span class="alertname">CheckoutHighErrorRate</span></div>
+    <div class="lanes">
+      <div class="lane"><h4 class="m">Metrics</h4>
+        <div class="card m">5xx ratio 0% → 47% at 14:02
+          <svg viewBox="0 0 300 56" preserveAspectRatio="none"><line x1="0" x2="300" y1="40" y2="40" stroke="#ff6b5e" stroke-dasharray="6 6" stroke-width="2"/><polyline points="0,52 60,52 90,51 110,12 150,9 190,12 230,8 270,11 300,52" stroke="#ff9150" stroke-width="3" fill="none"/></svg>
+          <small>Prometheus · threshold 10%</small></div>
+        <div class="card m">Above threshold from 14:02:40<small>Prometheus · alert series</small></div>
+      </div>
+      <div class="lane"><h4 class="l">Logs</h4>
+        <div class="card l">“checkout failed: payment provider returned an error”<small>Loki · every ERROR line</small></div>
+        <div class="card l">POST /checkout · code 500 · from 14:02:32<small>Loki · error logs</small></div>
+      </div>
+      <div class="lane"><h4 class="k">Pod events</h4>
+        <div class="card k">Running and Ready · 0 restarts<small>Kubernetes · pod status</small></div>
+        <div class="card k">No rollout since 09:12<small>Kubernetes · deployment</small></div>
+        <div class="card k">No Warning events<small>Kubernetes · events</small></div>
+      </div>
+    </div>
+    <div id="hyp"><b>Probable cause · hypothesis</b><span>checkout’s call to the payment provider is failing. The pod is healthy and nothing was deployed.</span></div>
+  </div>
+
+  <div id="demo">
+    <div class="bar"><i></i><i></i><i></i><span class="url">lucasoliveira-taller.github.io/incident-copilot/#replay</span>
+      <span id="rec"><i class="dotrec" style="width:14px;height:14px;border-radius:50%"></i>Recorded demo</span></div>
+    <div id="view"><img id="shot" alt=""><div id="hl"><b id="hltext"></b></div></div>
+  </div>
+
+  <div id="human">Human step</div>
+  <div id="term"><div class="bar">on-call terminal</div><pre id="termtext"></pre></div>
+
+  <div id="closing">
+    <div class="brand"><span class="dot"></span>Incident Copilot</div>
+    <div class="tag">— less digging, more context.</div>
+    <div class="url">lucasoliveira-taller.github.io/incident-copilot/</div>
+    <div class="built">Built with <b>Chiron</b></div>
+  </div>
+
+  <div id="headline">Your cluster is on fire.<br><em>Start with context.</em></div>
+  <div id="coverbrand"><span class="brand"><span class="dot"></span>Incident Copilot</span></div>
+  <div id="coverurl">lucasoliveira-taller.github.io/incident-copilot/</div>
+
+  <div id="capband"></div>
+  <div id="caption"></div>
+</div>
+
+<script>
+'use strict';
+var TOTAL = 29.0; // seconds; keep in sync with DURATION in render.py
+// Scene boundaries (seconds). D1/D2 show the captured replay.
+var S = { b: 4.0, c: 9.0, d1: 14.0, e: 19.5, d2: 21.5, f: 25.0 };
+var FPS = 30;
+
+var CAPTIONS = [
+  [0.3, 1.9, 'Everything was fine.'],
+  [1.9, 3.85, 'Everything was fine. <span class="r">Until it wasn’t.</span>'],
+  [4.15, 8.85, 'One incident. A dozen tabs. <em>Where do you start?</em>'],
+  [9.15, 13.85, 'Metrics. Logs. Pod events. <em>One investigation.</em>'],
+  [14.15, 19.4, '<em>AI-assisted triage.</em>'],
+  [19.6, 21.4, 'You make the call.'],
+  [21.6, 24.9, 'A postmortem draft <em>when it’s over.</em>']
+];
+
+var ALERTS = [
+  [2.1, 'FIRING CheckoutHighErrorRate', '49.6% of checkout requests → 5xx'],
+  [3.0, 'PAGE  checkout · critical', 'You are on call. Acknowledge?'],
+  [4.6, '#incidents', '“is checkout down??”'],
+  [5.5, 'FIRING error budget burn', 'checkout SLO · fast burn'],
+  [6.4, '#support', '“customers can’t pay”'],
+  [7.3, 'PAGE  re-notify', 'still firing after 5 min']
+];
+
+var TABS = [
+  ['Prometheus · 5xx ratio', 'chart'], ['Loki · {app="checkout"}', 'logs'], ['kubectl get pods -n demo', 'pods'],
+  ['Dashboard: checkout', 'chart'], ['kubectl describe pod', 'events'], ['Runbook: checkout', 'text'],
+  ['Deploy history', 'deploys'], ['Loki · |= "error"', 'logs'], ['#incidents thread', 'chat'],
+  ['kubectl get events', 'events'], ['Prometheus · latency', 'chart'], ['Status page', 'text']
+];
+var TAB_POS = [[90, 120], [640, 90], [300, 330], [860, 300], [120, 520], [560, 520], [980, 120], [420, 160],
+  [760, 450], [200, 250], [620, 260], [880, 560]];
+var TAB_ROT = [-4, 3, -2, 5, 2, -5, 4, -3, 2, -2, 5, -4];
+
+var FLOOR = []; // floor flames
+// big clusters at both sides, low ones under the captions
+[[30, 1.6], [120, 2.0], [215, 1.5], [290, 1.1], [1640, 1.1], [1720, 1.6], [1810, 2.0], [1895, 1.5]].forEach(function (f, i) {
+  FLOOR.push({ x: f[0], y: 1084, s: f[1], ph: i * 1.7 });
+});
+for (var i = 0; i < 12; i++) FLOOR.push({ x: 380 + i * 112, y: 1096, s: 0.55 + (i * 37 % 10) / 40, ph: i * 2.3 });
+var RIGF = [{ x: -330, y: 4, s: 0.7, ph: 0.4 }, { x: 452, y: 4, s: 0.75, ph: 2.1 }, { x: -210, y: 226, s: 1.0, ph: 3.3 },
+  { x: 300, y: 226, s: 1.1, ph: 1.2 }, { x: -60, y: 226, s: 0.9, ph: 4.4 }];
+
+var $ = function (id) { return document.getElementById(id); };
+var ns = 'http://www.w3.org/2000/svg';
+var cover = location.search.indexOf('cover') >= 0;
+var demo = { d1: 0, d2: 0, focus: {} };
+var images = {};
+
+function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function ramp(t, a, b) { return clamp((t - a) / (b - a), 0, 1); }
+function ease(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+function backOut(x) { x = clamp(x, 0, 1); var c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }
+// opacity of something visible from a to b with fade d
+function win(t, a, b, d) { return Math.min(ramp(t, a, a + d), 1 - ramp(t, b - d, b)); }
+function lerp(a, b, k) { return a + (b - a) * k; }
+
+function makeFlames(group, list) {
+  return list.map(function (f) {
+    var u = document.createElementNS(ns, 'use');
+    u.setAttribute('href', '#flame');
+    group.appendChild(u);
+    return { el: u, f: f };
+  });
+}
+var floorFlames = makeFlames($('floorFlames'), FLOOR);
+var rigFlames = makeFlames($('rigFlames'), RIGF);
+var monFlame = makeFlames($('rigFlameMon'), [{ x: 236, y: 2, s: 0.45, ph: 0.9 }]);
+
+function drawFlames(list, t, k) {
+  list.forEach(function (o) {
+    var f = o.f;
+    var s = f.s * k;
+    if (s < 0.02) { o.el.setAttribute('visibility', 'hidden'); return; }
+    o.el.setAttribute('visibility', 'visible');
+    var fx = 1 + 0.08 * Math.sin(t * 9 + f.ph), fy = 1 + 0.16 * Math.sin(t * 12.5 + f.ph * 2) + 0.06 * Math.sin(t * 23 + f.ph);
+    var sk = 4 * Math.sin(t * 7 + f.ph);
+    o.el.setAttribute('transform', 'translate(' + f.x + ',' + f.y + ') skewX(' + sk + ') scale(' + (s * fx) + ',' + (s * fy) + ')');
+  });
+}
+
+// alerts and tabs are built once
+var alertEls = ALERTS.map(function (a, i) {
+  var d = document.createElement('div');
+  d.className = 'alert';
+  d.innerHTML = '<b></b><span></span>';
+  d.firstChild.textContent = a[1];
+  d.lastChild.textContent = a[2];
+  d.style.top = (84 + i * 104) + 'px';
+  $('alerts').appendChild(d);
+  return d;
+});
+
+function tabBody(kind, i) {
+  if (kind === 'chart') {
+    var pts = [];
+    for (var x = 0; x <= 20; x++) pts.push((x * 22) + ',' + (x < 8 ? 120 - (x * 7 + i * 3) % 12 : 30 + ((x * 13 + i * 5) % 22)));
+    return '<svg viewBox="0 0 440 150"><line x1="0" x2="440" y1="80" y2="80" stroke="#ff6b5e" stroke-dasharray="7 7" stroke-width="2"/>' +
+      '<polyline points="' + pts.join(' ') + '" stroke="#ff9150" stroke-width="4" fill="none"/></svg>';
+  }
+  var lines = {
+    logs: ['<span class="e">ERROR</span> checkout failed: payment…', '<span class="e">ERROR</span> checkout failed: payment…', '<span class="e">ERROR</span> POST /checkout 500', 'INFO  GET /health 200', '<span class="e">ERROR</span> checkout failed: payment…'],
+    pods: ['NAME            READY  STATUS', 'checkout-7d9f…  1/1    Running', 'loadgen-5c8…   1/1    Running', '', 'RESTARTS  AGE'],
+    events: ['Type    Reason   Age', 'Normal  Pulled   5h', 'Normal  Started  5h', '… nothing obvious?', ''],
+    deploys: ['REVISION  CHANGED', '1         09:12', '', 'no rollout today?', ''],
+    chat: ['@oncall any update?', '@oncall customers report…', 'who owns payments?', '+1', '+1'],
+    text: ['1. Check the dashboard', '2. Check the logs', '3. Check recent deploys', '4. Escalate if…', '']
+  }[kind];
+  return '<div class="body">' + lines.join('<br>') + '</div>';
+}
+var tabEls = TABS.map(function (tb, i) {
+  var d = document.createElement('div');
+  d.className = 'tab';
+  d.innerHTML = '<div class="bar"><i></i><span></span></div>' + tabBody(tb[1], i);
+  d.querySelector('.bar span').textContent = tb[0];
+  $('tabs').appendChild(d);
+  return d;
+});
+
+var cards = Array.prototype.slice.call(document.querySelectorAll('#panel .card'));
+
+// ---------------- the character ----------------
+function expression(name, t) {
+  var m = $('mouth'), bl = $('browL'), br = $('browR');
+  var mouths = {
+    calm: 'M-14,30 Q2,42 18,30', smile: 'M-18,28 Q2,48 22,28', worried: 'M-12,36 Q2,26 16,36',
+    shock: 'M-8,32 Q2,22 12,32 Q2,46 -8,32', focus: 'M-10,32 L14,32'
+  };
+  m.setAttribute('d', mouths[name]);
+  var lift = name === 'worried' || name === 'shock' ? 1 : 0;
+  bl.setAttribute('y1', -16 - 6 * lift); bl.setAttribute('y2', -18 - 12 * lift);
+  br.setAttribute('y1', -18 - 12 * lift); br.setAttribute('y2', -16 - 6 * lift);
+  var ry = name === 'shock' ? 11 : name === 'focus' ? 6 : 8;
+  // blink every ~3.3 s
+  if ((t % 3.3) > 3.18) ry = 1.5;
+  $('eyeL').setAttribute('ry', ry); $('eyeR').setAttribute('ry', ry);
+}
+
+function rig(t, p) {
+  // p: { x, y, s, look, typing, bob, sweat, expr, screen }
+  $('rig').setAttribute('transform', 'translate(' + p.x + ',' + p.y + ') scale(' + p.s + ')');
+  var bob = Math.sin(t * 2.2) * 3 * (p.bob || 1);
+  $('head').setAttribute('transform', 'translate(' + (-90 + (p.lean || 0)) + ',' + (-222 + bob) + ') rotate(' + (p.tilt || 0) + ')');
+  $('eyes').setAttribute('transform', 'translate(' + (p.look || 0) + ',0)');
+  expression(p.expr, t);
+  $('sweat').setAttribute('opacity', p.sweat || 0);
+  var ty = p.typing ? Math.abs(Math.sin(t * 18)) * 8 : 0, ty2 = p.typing ? Math.abs(Math.sin(t * 18 + 1.6)) * 8 : 0;
+  var hl = [8, -22 - ty], hr = [110, -22 - ty2];
+  $('armL').setAttribute('d', 'M-150,-118 Q-110,-20 ' + hl[0] + ',' + hl[1]);
+  $('armR').setAttribute('d', 'M-30,-122 Q40,-60 ' + hr[0] + ',' + hr[1]);
+  $('handL').setAttribute('cx', hl[0]); $('handL').setAttribute('cy', hl[1]);
+  $('handR').setAttribute('cx', hr[0]); $('handR').setAttribute('cy', hr[1]);
+  ['scrOk', 'scrBad', 'scrTerm'].forEach(function (id) { $(id).setAttribute('visibility', id === p.screen ? 'visible' : 'hidden'); });
+  var st = p.steam || 0;
+  [$('steam1'), $('steam2')].forEach(function (el, i) {
+    var x0 = 14 + i * 18, ph = t * 3 + i * 2;
+    el.setAttribute('d', 'M' + x0 + ',-8 q' + (8 * Math.sin(ph)) + ',-14 0,-28 q' + (-8 * Math.sin(ph)) + ',-14 0,-28');
+    el.setAttribute('opacity', st * (0.5 + 0.3 * Math.sin(ph)));
+  });
+}
+
+// ---------------- caption ----------------
+var lastCaption = null;
+function caption(t) {
+  var c = null, o = 0;
+  CAPTIONS.forEach(function (k) { if (t >= k[0] && t < k[1]) { c = k; o = win(t, k[0], k[1], 0.22); } });
+  // the second line of the opener continues the first: no fade between them
+  if (c && c === CAPTIONS[1] && t < c[0] + 0.22) o = 1;
+  if (c && c === CAPTIONS[0] && t > c[1] - 0.22) o = 1;
+  var html = c ? c[2] : '';
+  if (html !== lastCaption) { $('caption').innerHTML = html; lastCaption = html; }
+  $('caption').style.opacity = o;
+  $('caption').style.transform = 'translateY(' + (1 - o) * 14 + 'px)';
+  $('capband').style.opacity = c ? 1 : 0;
+}
+
+function show(id, o, transform) {
+  var el = $(id);
+  el.classList.toggle('hidden', o <= 0.001);
+  el.style.opacity = o;
+  if (transform !== undefined) el.style.transform = transform;
+}
+
+// ---------------- demo frames ----------------
+function demoFrame(t) {
+  if (t >= S.d1 - 0.4 && t < S.e + 0.3) return ['d1', clamp(Math.floor((t - S.d1) * FPS), 0, demo.d1 - 1)];
+  if (t >= S.d2 - 0.3 && t < S.f + 0.4) return ['d2', clamp(Math.floor((t - S.d2) * FPS), 0, demo.d2 - 1)];
+  return null;
+}
+function pad(n) { return ('00' + n).slice(-3); }
+
+// ---------------- seek ----------------
+function seek(t) {
+  var fire, glow;
+  // flame intensity
+  if (t < S.b) fire = 0.35 * ease(ramp(t, 2.1, 3.8));
+  else if (t < S.c) fire = lerp(0.35, 1, ease(ramp(t, S.b, 8.2)));
+  else if (t < S.d1) fire = lerp(1, 0.75, ease(ramp(t, S.c, 10.5)));
+  else if (t < S.e) fire = 0.75;
+  else fire = 0.8 * (1 - ease(ramp(t, 20.55, 21.35))); // after the human step
+  glow = fire * 0.9;
+
+  // character pose per scene
+  var p;
+  if (t < S.b) {
+    var alarmed = t > 2.2;
+    p = { x: 760, y: 860, s: 1.3, look: alarmed ? 6 : 2, expr: t > 3.0 ? 'worried' : alarmed ? 'shock' : 'calm', screen: t > 2.1 ? 'scrBad' : 'scrOk',
+      steam: 1 - ramp(t, 2.2, 3), typing: false, sweat: ramp(t, 3.2, 3.8) };
+  } else if (t < S.c) {
+    p = { x: 760, y: 860, s: 1.3, look: 8 * Math.sin(t * 7), tilt: 6 * Math.sin(t * 3.1), expr: 'worried', screen: 'scrBad', typing: true,
+      sweat: 1, bob: 2 };
+  } else if (t < S.e) {
+    var k = ease(ramp(t, S.c, 10.0));
+    p = { x: lerp(760, 340, k), y: lerp(860, 890, k), s: lerp(1.3, 0.78, k), look: 8, expr: t > 12.6 ? 'calm' : 'focus', screen: 'scrBad',
+      typing: t > 10 && t < 12.4, sweat: 1 - ramp(t, 11, 12.5) };
+  } else if (t < S.f) {
+    var typing = t > 19.75 && t < 20.4;
+    p = { x: 620, y: 880, s: 1.25, look: 10, expr: t > 20.8 ? 'smile' : 'focus', screen: 'scrTerm', typing: typing, sweat: 0 };
+  } else {
+    p = { x: 380, y: 890, s: 0.9, look: 4, expr: 'smile', screen: 'scrOk', steam: 1, typing: false, sweat: 0, tilt: -4 };
+  }
+  rig(t, p);
+
+  drawFlames(floorFlames, t, fire);
+  drawFlames(rigFlames, t, fire * 0.9);
+  drawFlames(monFlame, t, t < S.b ? 0 : fire);
+  $('glow').style.opacity = glow;
+
+  // alerts (A, B, then resolved in E)
+  var alertsOn = t < S.c + 0.6 || (t >= S.e && t < S.d2 + 0.2);
+  var n = 0;
+  alertEls.forEach(function (el, i) {
+    var a = ALERTS[i];
+    var o, tr;
+    if (t < S.e) {
+      var k = ramp(t, a[0], a[0] + 0.35);
+      o = k * (1 - ramp(t, S.c, S.c + 0.5));
+      tr = 'translateX(' + (1 - backOut(k)) * 520 + 'px)';
+      if (k > 0) n++;
+      el.classList.remove('ok');
+      el.firstChild.textContent = a[1];
+    } else {
+      // E: the first three come back and turn green after the human step
+      o = i < 3 ? win(t, S.e, S.d2 + 0.2, 0.25) : 0;
+      var ok = t > 20.9 + i * 0.12;
+      el.classList.toggle('ok', ok);
+      el.firstChild.textContent = ok ? a[1].replace(/^(FIRING|PAGE |#incidents)/, function (m) { return m === '#incidents' ? m : 'RESOLVED'; }) : a[1];
+      if (i === 2) el.lastChild.textContent = ok ? '“checkout looks good now”' : a[2];
+      tr = 'none';
+    }
+    if (t < S.e && i === 2) el.lastChild.textContent = a[2];
+    el.classList.toggle('hidden', !alertsOn || o <= 0.001);
+    el.style.opacity = o;
+    el.style.transform = tr;
+  });
+  $('count').textContent = t < S.e ? 'ALERTS ' + n : 'ALERTS 0';
+  $('count').style.opacity = t < S.e ? (n ? 1 : 0) * (1 - ramp(t, S.c, S.c + 0.5)) : win(t, 20.9, S.d2 + 0.2, 0.2);
+
+  // tabs (B), flying into the panel (C)
+  var tabsOn = t >= S.b && t < S.c + 1.1;
+  var opened = 0;
+  tabEls.forEach(function (el, i) {
+    var t0 = S.b + 0.25 + i * 0.36;
+    var k = ramp(t, t0, t0 + 0.3);
+    if (k > 0) opened++;
+    var fly = ease(ramp(t, S.c + i * 0.04, S.c + 0.75 + i * 0.04));
+    var x = lerp(TAB_POS[i][0], 760 + (i % 3) * 370, fly), y = lerp(TAB_POS[i][1], 240 + Math.floor(i / 3) * 60, fly);
+    var s = backOut(k) * lerp(1, 0.25, fly);
+    el.classList.toggle('hidden', !tabsOn || k <= 0);
+    el.style.opacity = Math.min(1, k * 2) * (1 - ramp(fly, 0.6, 1));
+    el.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(' + TAB_ROT[i] * (1 - fly) + 'deg) scale(' + s + ')';
+    el.style.left = '0'; el.style.top = '0';
+    el.style.transformOrigin = '0 0';
+  });
+  $('tabcount').textContent = 'TABS OPEN ' + opened;
+  $('tabcount').style.opacity = tabsOn ? (opened ? 1 : 0) * (1 - ramp(t, S.c, S.c + 0.4)) : 0;
+
+  // the organised panel (C)
+  var po = win(t, S.c + 0.35, S.d1 + 0.25, 0.4);
+  show('panel', po, 'translateY(' + (1 - ease(ramp(t, S.c + 0.35, S.c + 0.9))) * 40 + 'px) scale(' + lerp(0.94, 1, ease(ramp(t, S.c + 0.35, S.c + 0.9))) + ')');
+  // cards fill the lanes round by round, like the collectors
+  var order = [0, 2, 4, 1, 3, 5, 6];
+  order.forEach(function (ci, j) {
+    var k = ease(ramp(t, 10.0 + j * 0.3, 10.35 + j * 0.3));
+    cards[ci].style.opacity = k;
+    cards[ci].style.transform = 'translateY(' + (1 - k) * 24 + 'px)';
+  });
+  var hk = ease(ramp(t, 12.3, 12.7));
+  $('hyp').style.opacity = hk;
+  $('hyp').style.transform = 'translateY(' + (1 - hk) * 30 + 'px)';
+
+  // human step (E)
+  var eo = win(t, S.e, S.d2 + 0.15, 0.25);
+  show('term', eo, 'translateY(' + (1 - ease(ramp(t, S.e, S.e + 0.3))) * 30 + 'px)');
+  show('human', eo);
+  var cmd = 'make chaos-reset';
+  var typed = Math.floor(clamp((t - 19.75) / 0.6, 0, 1) * cmd.length);
+  var term = '<span class="p">$</span> ' + cmd.slice(0, typed) + (t < 20.5 && Math.floor(t * 4) % 2 === 0 ? '▌' : '');
+  if (t >= 20.55) term += '\n<span class="p">$</span> ';
+  $('termtext').innerHTML = term;
+
+  // recorded demo (D1, D2)
+  var df = demoFrame(t);
+  var promise = Promise.resolve();
+  var dIn = Math.max(win(t, S.d1 - 0.35, S.e + 0.3, 0.35), win(t, S.d2 - 0.3, S.f + 0.4, 0.3));
+  show('demo', df ? dIn : 0, 'translateY(' + (1 - ease(dIn)) * 60 + 'px) scale(' + lerp(0.96, 1, ease(dIn)) + ')');
+  if (df) {
+    var name = df[0] + '_' + pad(df[1]) + '.png';
+    var img = $('shot');
+    if (img.dataset.name !== name) {
+      img.dataset.name = name;
+      img.src = images[name].src;
+      promise = img.decode().catch(function () {});
+    }
+    var f = demo.focus[name];
+    var hl = $('hl');
+    hl.classList.toggle('hidden', !f);
+    if (f) {
+      var seg = df[0] === 'd1' ? S.e : S.f;
+      var since = (df[1] - firstFocus[df[0]]) / FPS;
+      var ho = ease(clamp(since / 0.3, 0, 1)) * (1 - ramp(t, seg - 0.2, seg));
+      hl.style.left = (f[0] - 12) + 'px'; hl.style.top = (f[1] - 10) + 'px';
+      hl.style.width = (f[2] + 24) + 'px'; hl.style.height = (f[3] + 20) + 'px';
+      hl.style.opacity = ho;
+      hl.classList.toggle('inside', df[0] === 'd2');
+      $('hltext').textContent = df[0] === 'd1' ? 'Probable cause: a hypothesis to check' : 'A draft for the team to review';
+    }
+  }
+
+  // closing (F)
+  var co = ramp(t, S.f + 0.05, S.f + 0.45);
+  show('closing', co, 'translateX(' + (1 - ease(co)) * 40 + 'px)');
+
+  ['headline', 'coverbrand', 'coverurl'].forEach(function (id) { show(id, 0); });
+  caption(t);
+  return promise;
+}
+
+var firstFocus = { d1: 0, d2: 0 };
+
+function seekCover() {
+  // Same character and palette: the SRE among the flames and alerts, the organised panel beside.
+  seek(13.4);
+  rig(13.4, { x: 420, y: 930, s: 1.0, look: 8, expr: 'focus', screen: 'scrBad', typing: false, sweat: 1, tilt: 3 });
+  drawFlames(floorFlames, 13.4, 1);
+  drawFlames(rigFlames, 13.4, 0.95);
+  drawFlames(monFlame, 13.4, 1);
+  $('glow').style.opacity = 0.9;
+  var spots = [[40, 360], [470, 300], [60, 470]];
+  alertEls.forEach(function (el, i) {
+    var on = i < 3;
+    el.classList.toggle('hidden', !on);
+    el.style.opacity = 1;
+    if (on) { el.style.left = spots[i][0] + 'px'; el.style.top = spots[i][1] + 'px'; el.style.transform = 'rotate(' + [-3, 3, -2][i] + 'deg) scale(.84)'; el.style.transformOrigin = '0 0'; }
+  });
+  $('count').style.opacity = 0;
+  var panel = $('panel');
+  panel.style.left = '930px'; panel.style.top = '250px';
+  show('panel', 1, 'scale(.82)');
+  panel.style.transformOrigin = '0 0';
+  ['headline', 'coverbrand', 'coverurl'].forEach(function (id) { show(id, 1); });
+  ['caption', 'capband', 'demo', 'closing', 'term', 'human'].forEach(function (id) { show(id, 0); });
+  $('alerts').style.zIndex = 2;
+}
+
+function init() {
+  fetch('build/demo/meta.json').then(function (r) { return r.json(); }).catch(function () { return demo; }).then(function (m) {
+    demo = m;
+    ['d1', 'd2'].forEach(function (seg) {
+      var keys = Object.keys(demo.focus).filter(function (k) { return k.indexOf(seg) === 0; }).sort();
+      firstFocus[seg] = keys.length ? Number(keys[0].slice(3, 6)) : 0;
+    });
+    var loads = [];
+    ['d1', 'd2'].forEach(function (seg) {
+      for (var i = 0; i < demo[seg]; i++) {
+        var name = seg + '_' + pad(i) + '.png';
+        var im = new Image();
+        im.src = 'build/demo/' + name;
+        images[name] = im;
+        loads.push(im.decode().catch(function () {}));
+      }
+    });
+    return Promise.all(loads);
+  }).then(function () {
+    if (cover) seekCover();
+    else {
+      var q = /[?&]t=([\d.]+)/.exec(location.search);
+      seek(q ? Number(q[1]) : 0);
+    }
+    window.ready = true;
+  });
+}
+document.fonts.ready.then(init);
+</script>
+</body>
+</html>
