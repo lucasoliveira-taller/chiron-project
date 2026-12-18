@@ -12,6 +12,7 @@ import (
 	"incidentcopilot/internal/collector/prometheus"
 	"incidentcopilot/internal/core"
 	"incidentcopilot/internal/notifier/lognotifier"
+	"incidentcopilot/internal/notifier/slack"
 	"incidentcopilot/internal/server"
 	"incidentcopilot/internal/store/memory"
 	"incidentcopilot/internal/summarizer/deterministic"
@@ -40,8 +41,9 @@ func New(cfg Config, log *slog.Logger) *App {
 	summarizer := newSummarizer(cfg, log)
 
 	notifiers := []core.Notifier{lognotifier.Notifier{Logger: log}}
-	// The Slack notifier (work order 5) is appended here when
-	// cfg.SlackWebhookURL is set.
+	if cfg.SlackWebhookURL != "" {
+		notifiers = append(notifiers, slack.New(cfg.SlackWebhookURL, cfg.PublicURL, log))
+	}
 
 	svc := core.NewService(core.Config{
 		Store:      memory.New(),

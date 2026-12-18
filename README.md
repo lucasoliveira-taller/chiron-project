@@ -23,6 +23,9 @@ Alertmanager ─POST /webhook/alertmanager─▶ lifecycle (one incident per gro
 | `GET /healthz` | `200` `{"status":"ok"}` |
 | `GET /api/incidents` | Incidents as JSON, most recently started first. |
 | `GET /api/incidents/{id}` | One incident; `404` if unknown. |
+| `GET /` | Web UI: incident list, refreshed every 10 s. |
+| `GET /incidents/{id}` | Web UI: alerts, triage, timeline, evidence, postmortem, errors. |
+| `GET /incidents/{id}/postmortem.md` | Postmortem as Markdown; `404` until the incident resolves. |
 
 There is no authentication, and incidents are kept in memory (lost when the
 pod restarts).
@@ -42,8 +45,8 @@ All environment variables are optional.
 | `ANTHROPIC_API_KEY` | — | Key of the Claude summarizer. Secret. |
 | `LLM_MODEL` | `gpt-5.4-mini` (OpenAI), `claude-sonnet-5-5` (Claude) | Model id for the chosen provider |
 | `REPORT_LANGUAGE` | `English` | Language of the LLM-generated reports (any language name, e.g. `Portuguese`) |
-| `SLACK_WEBHOOK_URL` | — | Slack notifier. Secret. |
-| `PUBLIC_URL` | — | Base URL used in links to the Copilot UI |
+| `SLACK_WEBHOOK_URL` | — | Slack notifier (incoming webhook, Block Kit); registered only when set. A failed post is retried once and recorded on the incident. Secret. |
+| `PUBLIC_URL` | — | Base URL of the links in Slack messages (`PUBLIC_URL/incidents/{id}`); the manifest sets `http://localhost:8080` for `make copilot-ui` |
 
 Secrets are never logged nor returned by the API. With nothing set, the
 Copilot runs with the deterministic summarizer and the log notifier.
@@ -113,6 +116,8 @@ the window.
   where collectors, the summarizer and notifiers are registered and extra
   HTTP routes are added to `App.Mux`.
 - `internal/server`: HTTP handlers.
+- `internal/ui`: server-rendered web UI, templates embedded in the binary.
+- `internal/notifier/slack`: Slack incoming-webhook notifier.
 - Collectors: `internal/collector/prometheus`, `internal/collector/loki`,
   `internal/collector/k8s`.
 - Reference implementations: `internal/store/memory`,
@@ -128,6 +133,7 @@ builds with `golang:1.27`.
 ```sh
 make test             # go test ./...
 make copilot-deploy   # build image, kind load, apply deploy/copilot (KIND_CLUSTER=copilot-demo)
+make copilot-ui       # port-forward the UI to http://localhost:8080
 ```
 
 `make copilot-deploy` also creates the optional Secret

@@ -1,7 +1,7 @@
 KIND_CLUSTER ?= copilot-demo
 COPILOT_IMAGE ?= incident-copilot:dev
 
-.PHONY: test copilot-image copilot-secret copilot-deploy
+.PHONY: test copilot-image copilot-secret copilot-deploy copilot-ui
 .PHONY: cluster-up cluster-down chaos-errors chaos-latency chaos-oom chaos-reset
 
 test:
@@ -27,6 +27,10 @@ copilot-deploy: copilot-image copilot-secret
 	kubectl apply -f deploy/copilot/copilot.yaml
 	kubectl -n copilot rollout restart deployment/incident-copilot
 	kubectl -n copilot rollout status deployment/incident-copilot --timeout=120s
+
+# Opens the UI on http://localhost:8080 (Ctrl+C to stop).
+copilot-ui:
+	kubectl --context kind-$(KIND_CLUSTER) -n copilot port-forward service/incident-copilot 8080:8080
 
 cluster-up:
 	bash scripts/cluster-up.sh

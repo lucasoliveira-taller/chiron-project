@@ -75,6 +75,9 @@ spec:
               value: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
             - name: LOKI_URL
               value: http://loki.logging.svc:3100
+            # Base of the links posted to Slack; `make copilot-ui` serves the UI there.
+            - name: PUBLIC_URL
+              value: http://localhost:8080
             # Empty: pick the provider by which key is set, and its default model.
             - name: LLM_PROVIDER
               value: ""
