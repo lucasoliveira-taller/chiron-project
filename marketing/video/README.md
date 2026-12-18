@@ -5,7 +5,7 @@
 | `scene.html` | The whole animation: inline SVG character and scenery, CSS, and a deterministic `seek(t)` timeline. `?t=12.5` previews a moment; `?cover` lays out the cover. |
 | `render.py` | Captures the real site replay, renders every frame, and encodes the MP4 and the cover. |
 | `SCRIPT.md` | Scene-by-scene script with timings and captions. |
-| `incident-copilot.mp4` | Output: H.264 High, yuv420p, 1920x1080, 30 fps, 29 s, faststart, silent. |
+| `incident-copilot.mp4` | Output: H.264 High, yuv420p, 1920x1080, 30 fps, 30 s, faststart, silent. |
 | `../images/incident-copilot-video-cover.png` | Output: cover, 1920x1080. |
 
 ## Render

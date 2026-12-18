@@ -27,7 +27,7 @@ OUT_MP4 = HERE / "incident-copilot.mp4"
 OUT_COVER = ROOT / "marketing" / "images" / "incident-copilot-video-cover.png"
 
 FPS = 30
-DURATION = 29.0  # seconds; keep in sync with TOTAL in scene.html
+DURATION = 30.0  # seconds; keep in sync with TOTAL in scene.html
 STEP_FRAMES = 9  # video frames per replay step (the site waits 750 ms per step)
 STEP_MS = 750
 
@@ -70,6 +70,23 @@ def ease(x):
     return x * x * (3 - 2 * x)
 
 
+FLAG_JS = """() => {
+  const root = document.querySelector('#feed > .step-triage:last-child');
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const i = n.data.indexOf('recovered without intervention');
+    if (i < 0) continue;
+    const s = n.data.lastIndexOf('The service', i);
+    const r = document.createRange();
+    r.setStart(n, s < 0 ? i : s);
+    r.setEnd(n, Math.min(n.data.length, n.data.indexOf('intervention', i) + 'intervention.'.length));
+    const b = r.getBoundingClientRect();
+    return [b.left, b.top, b.width, b.height];
+  }
+  return null;
+}"""
+
+
 def capture_demo(browser, base):
     DEMO.mkdir(parents=True, exist_ok=True)
     for old in DEMO.glob("*.png"):
@@ -86,11 +103,13 @@ def capture_demo(browser, base):
     meta = {"d1": 0, "d2": 0, "focus": {}}
     state = {"seg": "d1", "n": 0}
 
-    def shot(focus=None):
+    def shot(focus=None, flag=None):
         name = "%s_%03d.png" % (state["seg"], state["n"])
         page.screenshot(path=str(DEMO / name))
         if focus:
             meta["focus"][name] = focus
+        if flag:
+            meta.setdefault("flag", {})[name] = flag
         state["n"] += 1
         meta[state["seg"]] = state["n"]
 
@@ -150,17 +169,21 @@ def capture_demo(browser, base):
     state.update(seg="d2", n=0)
     scroll_feed("() => document.getElementById('feed').scrollHeight", 10)
     res = center(".resolve-row .btn")
-    move((trig[0] + 40, trig[1] + 340), res, 14)
+    move((trig[0] + 40, trig[1] + 340), res, 10)
     page.click(".resolve-row .btn", no_wait_after=True)
-    move(res, (res[0] + 10, res[1] + 4), 8, click_at=0)
+    move(res, (res[0] + 10, res[1] + 4), 6, click_at=0)
     while page.evaluate("() => document.querySelector('#feed > .step-triage:last-child').hidden"):
         step()
     step()
     post = "() => { const f = document.getElementById('feed'); const t = f.querySelectorAll('.step-triage');" \
            " return t[t.length - 1].offsetTop - 12; }"
-    scroll_feed(post, 15)
-    for _ in range(105 - state["n"]):
-        shot(rect("#feed > .step-triage:last-child .step-head"))
+    scroll_feed(post, 10)
+    # The recorded draft says the service recovered on its own, but the demo shows a human
+    # running make chaos-reset. The text stays as captured; the video flags it for review.
+    flag = page.evaluate(FLAG_JS)
+    flag = [round(v * 1.5) for v in flag] if flag else None
+    for _ in range(150 - state["n"]):
+        shot(rect("#feed > .step-triage:last-child .step-head"), flag)
 
     (DEMO / "meta.json").write_text(json.dumps(meta, indent=1))
     ctx.close()
