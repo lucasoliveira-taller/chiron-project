@@ -27,3 +27,30 @@ func TestNewCollectors(t *testing.T) {
 		})
 	}
 }
+
+// TestPrometheusRegistrationFromEnv covers the path from the environment:
+// the Prometheus collector exists only when PROMETHEUS_URL is set.
+func TestPrometheusRegistrationFromEnv(t *testing.T) {
+	tests := []struct {
+		name          string
+		promURL, loki string
+		want          []string
+	}{
+		{"PROMETHEUS_URL unset", "", "", nil},
+		{"only LOKI_URL set", "", "http://loki:3100", []string{"loki"}},
+		{"PROMETHEUS_URL set", "http://prometheus:9090", "", []string{"prometheus"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("PROMETHEUS_URL", tt.promURL)
+			t.Setenv("LOKI_URL", tt.loki)
+			var got []string
+			for _, c := range newCollectors(ConfigFromEnv()) {
+				got = append(got, c.Name())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("collectors = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
