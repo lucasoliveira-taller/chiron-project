@@ -1,4 +1,4 @@
-# chiron-project — Incident Copilot
+# Incident Copilot
 
 Incident Copilot receives Alertmanager alerts, turns each alert group into an
 incident, gathers evidence (Prometheus, Loki, Kubernetes), analyses it and
@@ -154,69 +154,69 @@ curl localhost:8080/api/incidents
 
 ## Website
 
-Landing page com um replay interativo de incidentes gravados: https://lucasoliveira-taller.github.io/chiron-project/
+Landing page with an interactive replay of recorded incidents: https://lucasoliveira-taller.github.io/incident-copilot/
 
-O site é estático, fica em `site/` e é publicado pelo workflow `.github/workflows/pages.yml` a cada push na `main` que mude `site/**`. Para ligar uma única vez: **Settings → Pages → Source: GitHub Actions**. Para ver localmente, sirva a raiz do repositório (por exemplo `python -m http.server`) e abra `/site/`. O kit de divulgação (post, texto da submissão e imagens) está em `marketing/`; `bash marketing/render-images.sh` regenera os PNG a partir das fontes SVG/HTML.
+The site is static, lives in `site/` and is published by the `.github/workflows/pages.yml` workflow on every push to `main` that changes `site/**`. One-time setup: **Settings → Pages → Source: GitHub Actions**. To view it locally, serve the repository root (for example `python -m http.server`) and open `/site/`. The share kit (post, submission text and images) is in `marketing/`; `bash marketing/render-images.sh` regenerates the PNGs from their SVG/HTML sources.
 
-## Ambiente de demo (kind)
+## Demo environment (kind)
 
-Um cluster kind local, `copilot-demo`, com observabilidade completa e um app que falha sob demanda, para gerar incidentes reais para o Incident Copilot.
+A local kind cluster, `copilot-demo`, with full observability and an app that fails on demand, to generate real incidents for Incident Copilot.
 
-| Namespace    | O que roda |
+| Namespace    | What runs |
 |--------------|------------|
 | `monitoring` | kube-prometheus-stack: Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter |
-| `logging`    | Loki em modo monolítico (single binary) e Grafana Alloy coletando os logs de todos os pods |
-| `demo`       | `checkout` (app Go, módulo em `demo/checkout`) e `loadgen` (tráfego contínuo leve) |
+| `logging`    | Loki in monolithic mode (single binary) and Grafana Alloy collecting the logs of every pod |
+| `demo`       | `checkout` (Go app, module in `demo/checkout`) and `loadgen` (light continuous traffic) |
 
-### Pré-requisitos
+### Prerequisites
 
-- **Docker** rodando (Docker Desktop no Windows/macOS), com uns 4 GB de memória livres para o cluster.
-- **kind**, **kubectl**, **helm** (3.8+) e **make** no `PATH`.
-- No Windows, rode tudo no **Git Bash**. Para instalar as ferramentas:
+- **Docker** running (Docker Desktop on Windows/macOS), with about 4 GB of free memory for the cluster.
+- **kind**, **kubectl**, **helm** (3.8+) and **make** on the `PATH`.
+- On Windows, run everything in **Git Bash**. To install the tools:
   `winget install Kubernetes.kind Kubernetes.kubectl Helm.Helm ezwinports.make`
-- No macOS: `brew install kind kubectl helm` (o `make` vem com as Command Line Tools).
+- On macOS: `brew install kind kubectl helm` (`make` comes with the Command Line Tools).
 
-Se faltar `docker`, `kind`, `kubectl` ou `helm`, o `make cluster-up` para logo no início e diz qual.
+If `docker`, `kind`, `kubectl` or `helm` is missing, `make cluster-up` stops right at the start and says which one.
 
-### Uso
+### Usage
 
 ```bash
-make cluster-up     # cria o cluster e instala tudo (idempotente: pode rodar de novo)
-make cluster-down   # apaga o cluster
+make cluster-up     # creates the cluster and installs everything (idempotent: safe to run again)
+make cluster-down   # deletes the cluster
 ```
 
-A primeira subida leva alguns minutos (download de imagens). No fim, o script imprime os comandos de `port-forward` para Grafana (`:3000`), Prometheus (`:9090`) e Alertmanager (`:9093`), O login do Grafana é `admin` / `copilot-demo`.
+The first run takes a few minutes (image downloads). At the end, the script prints the `port-forward` commands for Grafana (`:3000`), Prometheus (`:9090`) and Alertmanager (`:9093`). The Grafana login is `admin` / `copilot-demo`.
 
-### Falhas sob demanda
+### Failures on demand
 
-| Comando              | O que faz no `checkout`                          | Alerta esperado (em ~1–3 min) |
+| Command              | What it does to `checkout`                       | Expected alert (in ~1–3 min) |
 |----------------------|--------------------------------------------------|-------------------------------|
-| `make chaos-errors`  | 50% das requisições respondem 5xx por 10 min      | `CheckoutHighErrorRate` (critical) |
-| `make chaos-latency` | +1500 ms em cada requisição por 10 min            | `CheckoutHighLatencyP95` (warning) |
-| `make chaos-oom`     | vaza memória até o pod ser OOMKilled (limite 64Mi) | `PodRestarting` (critical) |
-| `make chaos-reset`   | desliga erros e latência                          | os alertas acima vão para resolved |
+| `make chaos-errors`  | 50% of requests return 5xx for 10 min             | `CheckoutHighErrorRate` (critical) |
+| `make chaos-latency` | +1500 ms on every request for 10 min              | `CheckoutHighLatencyP95` (warning) |
+| `make chaos-oom`     | leaks memory until the pod is OOMKilled (64Mi limit) | `PodRestarting` (critical) |
+| `make chaos-reset`   | turns off errors and latency                      | the alerts above go to resolved |
 
-`PodRestarting` resolve sozinho cerca de 5 minutos depois do último restart. Regras em `deploy/monitoring/alerts.yaml`.
+`PodRestarting` resolves on its own about 5 minutes after the last restart. Rules in `deploy/monitoring/alerts.yaml`.
 
-O Alertmanager agrupa por `alertname` e `namespace` (`group_wait` 10s) e envia todos os alertas, com `send_resolved: true`, ao webhook do Copilot. Enquanto o Copilot não está instalado, as entregas falham e aparecem nos logs do Alertmanager, que segue funcionando.
+Alertmanager groups by `alertname` and `namespace` (`group_wait` 10s) and sends every alert, with `send_resolved: true`, to the Copilot webhook. While the Copilot is not installed, deliveries fail and show up in the Alertmanager logs; Alertmanager keeps working.
 
 ### Logs
 
-O `checkout` escreve JSON no stdout (`level`, `msg`, `code`, `duration_ms`). O Alloy envia os logs ao Loki com os labels `namespace`, `pod`, `container` e `app`. No Grafana Explore (datasource **Loki**):
+`checkout` writes JSON to stdout (`level`, `msg`, `code`, `duration_ms`). Alloy ships the logs to Loki with the labels `namespace`, `pod`, `container` and `app`. In Grafana Explore (datasource **Loki**):
 
 ```logql
 {namespace="demo", app="checkout"} | json | level="ERROR"
 ```
 
-### Endereços internos (contrato com o Copilot)
+### In-cluster addresses (contract with the Copilot)
 
-| Serviço | URL dentro do cluster |
+| Service | URL inside the cluster |
 |---------|-----------------------|
 | Prometheus | `http://kube-prometheus-stack-prometheus.monitoring.svc:9090` |
 | Loki | `http://loki.logging.svc:3100` |
-| Webhook do Copilot (destino do Alertmanager) | `http://incident-copilot.copilot.svc:8080/webhook/alertmanager` |
+| Copilot webhook (Alertmanager receiver) | `http://incident-copilot.copilot.svc:8080/webhook/alertmanager` |
 
-Para testar de dentro do cluster:
+To test from inside the cluster:
 
 ```bash
 kubectl --context kind-copilot-demo run curl --rm -it --restart=Never --image=curlimages/curl:8.11.1 -- \
