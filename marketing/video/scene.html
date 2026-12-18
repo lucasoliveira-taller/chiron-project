@@ -118,6 +118,7 @@
   #closing .url { margin: 70px 0 0 74px; font: 700 34px var(--mono); white-space: nowrap; color: var(--text); }
   #closing .built { margin: 26px 0 0 74px; display: inline-block; font: 600 32px var(--sans); color: var(--muted); border: 2px solid var(--line); border-radius: 10px; padding: 10px 20px; }
   #closing .built b { color: var(--text); }
+  #closing .ai { margin: 30px 0 0 74px; font: 600 34px var(--sans); color: var(--muted); }
 
   /* cover */
   #headline { position: absolute; left: 80px; top: 56px; font: 800 78px/1.1 var(--sans); }
@@ -258,6 +259,7 @@
     <div class="tag">— less digging, more context.</div>
     <div class="url">lucasoliveira-taller.github.io/incident-copilot/</div>
     <div class="built">Built with <b>Chiron</b></div>
+    <div class="ai">Narration: AI-generated voice</div>
   </div>
 
   <div id="headline">Your cluster is on fire.<br><em>Start with context.</em></div>
@@ -270,19 +272,19 @@
 
 <script>
 'use strict';
-var TOTAL = 30.0; // seconds; keep in sync with DURATION in render.py
+var TOTAL = 42.0; // seconds; keep in sync with DURATION in render.py
 // Scene boundaries (seconds). D1/D2 show the captured replay.
-var S = { b: 4.0, c: 9.0, d1: 14.0, e: 19.5, d2: 21.5, f: 26.5 };
+var S = { b: 4.0, c: 10.0, d1: 16.0, e: 23.5, d2: 27.5, f: 34.5 };
 var FPS = 30;
 
 var CAPTIONS = [
   [0.3, 1.9, 'Everything was fine.'],
   [1.9, 3.85, 'Everything was fine. <span class="r">Until it wasn’t.</span>'],
-  [4.15, 8.85, 'One incident. A dozen tabs. <em>Where do you start?</em>'],
-  [9.15, 13.85, 'Metrics. Logs. Pod events. <em>One investigation.</em>'],
-  [14.15, 19.4, '<em>AI-assisted triage.</em>'],
-  [19.6, 21.4, 'You make the call.'],
-  [21.6, 26.4, 'A postmortem draft <em>when it’s over.</em>']
+  [S.b + 0.15, S.c - 0.15, 'One incident. A dozen tabs. <em>Where do you start?</em>'],
+  [S.c + 0.15, S.d1 - 0.15, 'Metrics. Logs. Pod events. <em>One investigation.</em>'],
+  [S.d1 + 0.15, S.e - 0.1, '<em>AI-assisted triage.</em>'],
+  [S.e + 0.1, S.d2 - 0.1, 'You make the call.'],
+  [S.d2 + 0.1, S.f - 0.1, 'A postmortem draft <em>when it’s over.</em>']
 ];
 
 var ALERTS = [
@@ -467,9 +469,9 @@ function seek(t) {
   // flame intensity
   if (t < S.b) fire = 0.35 * ease(ramp(t, 2.1, 3.8));
   else if (t < S.c) fire = lerp(0.35, 1, ease(ramp(t, S.b, 8.2)));
-  else if (t < S.d1) fire = lerp(1, 0.75, ease(ramp(t, S.c, 10.5)));
+  else if (t < S.d1) fire = lerp(1, 0.75, ease(ramp(t, S.c, S.c + 1.5)));
   else if (t < S.e) fire = 0.75;
-  else fire = 0.8 * (1 - ease(ramp(t, 20.55, 21.35))); // after the human step
+  else fire = 0.8 * (1 - ease(ramp(t, S.e + 1.6, S.e + 2.4))); // after the human step
   glow = fire * 0.9;
 
   // character pose per scene
@@ -482,12 +484,12 @@ function seek(t) {
     p = { x: 760, y: 860, s: 1.3, look: 8 * Math.sin(t * 7), tilt: 6 * Math.sin(t * 3.1), expr: 'worried', screen: 'scrBad', typing: true,
       sweat: 1, bob: 2 };
   } else if (t < S.e) {
-    var k = ease(ramp(t, S.c, 10.0));
-    p = { x: lerp(760, 340, k), y: lerp(860, 890, k), s: lerp(1.3, 0.78, k), look: 8, expr: t > 12.6 ? 'calm' : 'focus', screen: 'scrBad',
-      typing: t > 10 && t < 12.4, sweat: 1 - ramp(t, 11, 12.5) };
+    var k = ease(ramp(t, S.c, S.c + 1.0));
+    p = { x: lerp(760, 340, k), y: lerp(860, 890, k), s: lerp(1.3, 0.78, k), look: 8, expr: t > S.c + 3.6 ? 'calm' : 'focus', screen: 'scrBad',
+      typing: t > S.c + 1 && t < S.c + 3.4, sweat: 1 - ramp(t, S.c + 2, S.c + 3.5) };
   } else if (t < S.f) {
-    var typing = t > 19.75 && t < 20.4;
-    p = { x: 620, y: 880, s: 1.25, look: 10, expr: t > 20.8 ? 'smile' : 'focus', screen: 'scrTerm', typing: typing, sweat: 0 };
+    var typing = t > S.e + 0.25 && t < S.e + 1.45;
+    p = { x: 620, y: 880, s: 1.25, look: 10, expr: t > S.e + 1.9 ? 'smile' : 'focus', screen: 'scrTerm', typing: typing, sweat: 0 };
   } else {
     p = { x: 380, y: 890, s: 0.9, look: 4, expr: 'smile', screen: 'scrOk', steam: 1, typing: false, sweat: 0, tilt: -4 };
   }
@@ -514,7 +516,7 @@ function seek(t) {
     } else {
       // E: the first three come back and turn green after the human step
       o = i < 3 ? win(t, S.e, S.d2 + 0.2, 0.25) : 0;
-      var ok = t > 20.9 + i * 0.12;
+      var ok = t > S.e + 1.95 + i * 0.12;
       el.classList.toggle('ok', ok);
       el.firstChild.textContent = ok ? a[1].replace(/^(FIRING|PAGE |#incidents)/, function (m) { return m === '#incidents' ? m : 'RESOLVED'; }) : a[1];
       if (i === 2) el.lastChild.textContent = ok ? '“checkout looks good now”' : a[2];
@@ -526,7 +528,7 @@ function seek(t) {
     el.style.transform = tr;
   });
   $('count').textContent = t < S.e ? 'ALERTS ' + n : 'ALERTS 0';
-  $('count').style.opacity = t < S.e ? (n ? 1 : 0) * (1 - ramp(t, S.c, S.c + 0.5)) : win(t, 20.9, S.d2 + 0.2, 0.2);
+  $('count').style.opacity = t < S.e ? (n ? 1 : 0) * (1 - ramp(t, S.c, S.c + 0.5)) : win(t, S.e + 1.95, S.d2 + 0.2, 0.2);
 
   // tabs (B), flying into the panel (C)
   var tabsOn = t >= S.b && t < S.c + 1.1;
@@ -553,11 +555,11 @@ function seek(t) {
   // cards fill the lanes round by round, like the collectors
   var order = [0, 2, 4, 1, 3, 5, 6];
   order.forEach(function (ci, j) {
-    var k = ease(ramp(t, 10.0 + j * 0.3, 10.35 + j * 0.3));
+    var k = ease(ramp(t, S.c + 1.0 + j * 0.3, S.c + 1.35 + j * 0.3));
     cards[ci].style.opacity = k;
     cards[ci].style.transform = 'translateY(' + (1 - k) * 24 + 'px)';
   });
-  var hk = ease(ramp(t, 12.3, 12.7));
+  var hk = ease(ramp(t, S.c + 3.3, S.c + 3.7));
   $('hyp').style.opacity = hk;
   $('hyp').style.transform = 'translateY(' + (1 - hk) * 30 + 'px)';
 
@@ -566,9 +568,10 @@ function seek(t) {
   show('term', eo, 'translateY(' + (1 - ease(ramp(t, S.e, S.e + 0.3))) * 30 + 'px)');
   show('human', eo);
   var cmd = 'make chaos-reset';
-  var typed = Math.floor(clamp((t - 19.75) / 0.6, 0, 1) * cmd.length);
-  var term = '<span class="p">$</span> ' + cmd.slice(0, typed) + (t < 20.5 && Math.floor(t * 4) % 2 === 0 ? '▌' : '');
-  if (t >= 20.55) term += '\n<span class="p">$</span> ';
+  // typing starts at S.e + 0.25, together with the narration line of the human step
+  var typed = Math.floor(clamp((t - S.e - 0.25) / 1.2, 0, 1) * cmd.length);
+  var term = '<span class="p">$</span> ' + cmd.slice(0, typed) + (t < S.e + 1.55 && Math.floor(t * 4) % 2 === 0 ? '▌' : '');
+  if (t >= S.e + 1.6) term += '\n<span class="p">$</span> ';
   $('termtext').innerHTML = term;
 
   // recorded demo (D1, D2)
@@ -622,7 +625,7 @@ var firstFocus = { d1: 0, d2: 0 };
 
 function seekCover() {
   // Same character and palette: the SRE among the flames and alerts, the organised panel beside.
-  seek(13.4);
+  seek(S.c + 4.4);
   rig(13.4, { x: 420, y: 930, s: 1.0, look: 8, expr: 'focus', screen: 'scrBad', typing: false, sweat: 1, tilt: 3 });
   drawFlames(floorFlames, 13.4, 1);
   drawFlames(rigFlames, 13.4, 0.95);
