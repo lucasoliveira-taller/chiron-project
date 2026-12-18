@@ -209,7 +209,9 @@ func TestStoreErrors(t *testing.T) {
 }
 
 func TestDetail(t *testing.T) {
-	srv := newServer(t, resolvedIncident(), incident("fresh", "Fresh", time.Now()))
+	openai := incident("oai", "OpenAIAlert", time.Now())
+	openai.Analyses = []core.Analysis{{Mode: core.ModeTriage, Summary: "s", Model: "gpt-5.4-mini", LLM: true, GeneratedAt: time.Now()}}
+	srv := newServer(t, resolvedIncident(), incident("fresh", "Fresh", time.Now()), openai)
 	tests := []struct {
 		name     string
 		path     string
@@ -232,6 +234,8 @@ func TestDetail(t *testing.T) {
 			[]string{"<script>", "<b>spiked"}},
 		{"no analysis yet", "/incidents/fresh", http.StatusOK,
 			[]string{"The triage is not ready yet", "No evidence collected", "postmortem is written when"}, nil},
+		{"openai badge", "/incidents/oai", http.StatusOK,
+			[]string{`<span class="badge llm">LLM · OpenAI · gpt-5.4-mini</span>`}, []string{"Deterministic (no LLM)"}},
 		{"unknown id", "/incidents/nope", http.StatusNotFound, []string{"Incident not found"}, nil},
 	}
 	for _, tt := range tests {
