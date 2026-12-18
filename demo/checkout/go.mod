@@ -1,3 +1,3 @@
-module github.com/lucasoliveira-taller/chiron-project/demo/checkout
+module github.com/lucasoliveira-taller/incident-copilot/demo/checkout
 
 go 1.24

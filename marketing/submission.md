@@ -1,7 +1,7 @@
 # Incident Copilot: Chiron Challenge submission
 
-**Try it:** https://lucasoliveira-taller.github.io/chiron-project/ (recorded replay, runs in the browser)
-**Repository:** https://github.com/lucasoliveira-taller/chiron-project
+**Try it:** https://lucasoliveira-taller.github.io/incident-copilot/ (recorded replay, runs in the browser)
+**Repository:** https://github.com/lucasoliveira-taller/incident-copilot
 
 ## Problem
 
@@ -40,7 +40,7 @@ The demo runs on a local kind cluster against a small `checkout` app with failur
 
 ## How to run
 
-The landing page needs nothing: open https://lucasoliveira-taller.github.io/chiron-project/ and press **Trigger an incident**. It replays scenarios recorded from the local demo.
+The landing page needs nothing: open https://lucasoliveira-taller.github.io/incident-copilot/ and press **Trigger an incident**. It replays scenarios recorded from the local demo.
 
 To run the real thing you need Docker, kind, kubectl, helm and make (Git Bash on Windows):
 
@@ -54,6 +54,6 @@ make chaos-reset     # back to normal; the alerts resolve
 
 ## Links
 
-- Landing page and replay: https://lucasoliveira-taller.github.io/chiron-project/
-- Repository: https://github.com/lucasoliveira-taller/chiron-project
+- Landing page and replay: https://lucasoliveira-taller.github.io/incident-copilot/
+- Repository: https://github.com/lucasoliveira-taller/incident-copilot
 - Vote: https://challenge.taller.ai/projects
